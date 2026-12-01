@@ -23,6 +23,7 @@ export const PATTERNS = {
   repeated_revisiting: "Revisiting repeatedly",
   negative_review: "Changing right answers",
   fatigue: "Late-paper fatigue",
+  subject_switching: "Jumping between subjects",
   conceptual_gap: "Recurring concept gap",
   method_inefficiency: "Slow methods",
   computational_slips: "Calculation slips",

@@ -84,7 +84,8 @@ def diagnose_with_inputs(a: m.QuestionAttempt, settings: Settings) -> Tuple[Ques
     }
     if an:
         inputs.update(
-            approach=an.approach_used, error_type=an.error_type.value, efficiency=an.efficiency.value,
+            approach=an.approach_used, better_approach=an.better_approach,
+            error_type=an.error_type.value, efficiency=an.efficiency.value,
             abandoned_attempts=an.abandoned_attempts, steps=len(an.solution_steps),
             first_wrong_step=an.first_wrong_step, rw_confidence=an.confidence,
         )

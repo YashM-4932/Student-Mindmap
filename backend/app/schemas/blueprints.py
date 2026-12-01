@@ -25,4 +25,11 @@ def jee_main_2025() -> Blueprint:
     return Blueprint.model_validate({"exam_type": "JEE_MAIN", "duration_minutes": 180, "sections": sections})
 
 
-BLUEPRINTS = {"JEE_MAIN_2025": jee_main_2025}
+def jee_main_homework() -> Blueprint:
+    """JEE Main sections and marking for a homework set: untimed, any number of questions up to
+    the section sizes. The duration is nominal (homework time is not checked against it)."""
+    bp = jee_main_2025().model_dump(mode="json")
+    return Blueprint.model_validate({**bp, "kind": "homework", "duration_minutes": 600})
+
+
+BLUEPRINTS = {"JEE_MAIN_2025": jee_main_2025, "JEE_MAIN_HOMEWORK": jee_main_homework}

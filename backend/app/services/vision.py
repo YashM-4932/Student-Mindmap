@@ -56,6 +56,8 @@ Fields:
   reaches one answer but a different one was submitted) | undetermined.
 - efficiency: optimal | acceptable | inefficient | unknown, compared with the known approaches.
 - abandoned_attempts: number of visibly crossed-out or restarted approaches.
+- better_approach: when efficiency is acceptable or inefficient, the known approach that would
+  have reached the answer faster for this question (one of the known approaches); otherwise null.
 - final_answer_in_work: the answer the work arrives at, as written; null if none.
 - confidence: how sure you are of this analysis overall, 0 to 1.
 - notes: one short sentence if something important is not captured above, else null."""
@@ -73,6 +75,7 @@ class VisionOutput(BaseModel):
     error_type: ErrorType
     efficiency: Efficiency
     abandoned_attempts: int = Field(..., ge=0)
+    better_approach: Optional[str] = None  # optional so older fakes / providers that omit it still validate
     final_answer_in_work: Optional[str]
     confidence: float = Field(..., ge=0, le=1)
     notes: Optional[str]
@@ -136,7 +139,7 @@ def question_prompt(a: m.QuestionAttempt) -> str:
         f"Statement: {q.question_text or '(not provided; judge from the work shown)'}",
         f"Answer key: {q.correct_answer}",
         f"Student's submitted answer: {a.student_answer if a.student_answer is not None else '(left blank)'}",
-        f"Known approaches: {', '.join(approaches) if approaches else '(none listed)'}",
+        f"Known approaches (fastest first): {', '.join(approaches) if approaches else '(none listed)'}",
         f"The image(s) above are the student's rough work for this question ({len(a.rough_work)} page(s)).",
     ]
     return "\n".join(lines)

@@ -27,6 +27,17 @@ All routes are under `/api`. You can try them interactively at http://127.0.0.1:
    - A unique database constraint backs this up if two uploads race each other.
 4. **Each upload is one transaction.** Any failure leaves the database unchanged.
 5. Correctness (`is_correct`) is computed in Python when the upload is stored. It uses `numerical_tolerance` for numerical answers.
+   For papers published through paper import, the new sitting is then re-graded with the paper's key status
+   (extra accepted answers, bonus or dropped questions), the same way as the responses-only upload.
+
+## Homework
+
+A paper's blueprint has a `kind`: `mock` (default), `exam` or `homework`. Upload homework as CSV with
+`blueprint_id=JEE_MAIN_HOMEWORK` (the Upload page's "Type" field), or as JSON with `"kind": "homework"` in the
+blueprint. Homework is untimed: its total time is not checked against a duration. It updates topic mastery,
+diagnoses and concept/slip insight cards like any test, but its timing never moves pace, behaviour traits,
+time-based insight cards, the "how earlier plans went" scoring, or the next plan. Blueprints without a `kind`
+are mocks, so papers stored before this field existed are unchanged.
 
 ## CSV format
 

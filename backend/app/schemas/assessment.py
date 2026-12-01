@@ -21,7 +21,7 @@ from datetime import datetime
 from enum import Enum
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
 
 SCHEMA_VERSION = "1.0.0"
 
@@ -43,6 +43,17 @@ class _Strict(BaseModel):
 
 class ExamType(str, Enum):
     JEE_MAIN = "JEE_MAIN"
+
+
+class AssessmentKind(str, Enum):
+    """What kind of work the paper is. Mock tests and exams are timed; homework is not.
+
+    Homework still updates topic mastery and diagnoses, but its timing is not treated as exam
+    behaviour: it never moves pace, behaviour traits, time-based insight cards or plan scoring."""
+
+    MOCK = "mock"
+    EXAM = "exam"
+    HOMEWORK = "homework"
 
 
 class Subject(str, Enum):
@@ -105,7 +116,8 @@ class Section(_Strict):
 
 class Blueprint(_Strict):
     exam_type: ExamType
-    duration_minutes: int = Field(..., ge=1, le=600)
+    kind: AssessmentKind = Field(AssessmentKind.MOCK, description="mock | exam | homework (untimed)")
+    duration_minutes: int = Field(..., ge=1, le=600, description="Time limit; for homework only a nominal value")
     sections: List[Section] = Field(..., min_length=1)
 
     @field_validator("sections")
@@ -115,6 +127,15 @@ class Blueprint(_Strict):
         if len(ids) != len(set(ids)):
             raise ValueError("section_id values must be unique")
         return v
+
+    @model_serializer(mode="wrap")
+    def _omit_default_kind(self, handler):
+        # Papers stored before `kind` existed have no such key. Leaving the default out keeps
+        # their stored blueprint, payload hashes and paper-match checks byte-for-byte unchanged.
+        data = handler(self)
+        if isinstance(data, dict) and data.get("kind") in (AssessmentKind.MOCK, AssessmentKind.MOCK.value):
+            data.pop("kind")
+        return data
 
     def section(self, section_id: str) -> Optional[Section]:
         return next((s for s in self.sections if s.section_id == section_id), None)
@@ -309,7 +330,7 @@ class Assessment(_Strict):
             errors.append("first_seen_order values must be unique")
 
         total_time = sum(it.attempt.time_spent_seconds for it in self.items)
-        if total_time > bp.duration_minutes * 60:
+        if bp.kind != AssessmentKind.HOMEWORK and total_time > bp.duration_minutes * 60:
             errors.append(
                 f"total time_spent_seconds ({total_time}) exceeds exam duration ({bp.duration_minutes * 60})"
             )

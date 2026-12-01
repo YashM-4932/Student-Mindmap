@@ -76,3 +76,9 @@ API_AUTH_TOKEN=a-long-random-string
 | `MEMORY_CONFIDENCE_THRESHOLD` | `0.6` | Diagnoses below this never update the student profile |
 | `CONTEXT_TOKEN_BUDGET` | `3500` | Max retrieved context per prompt |
 | `ROUGH_WORK_MAX_BYTES` | `10485760` | Upload size limit per image |
+| `LLM_PROVIDER` | `anthropic` | `anthropic` or `groq` |
+| `GROQ_API_KEY`, `GROQ_MODEL` | –, `qwen/qwen3.8-27b` | Groq access and model |
+| `GROQ_MAX_TOKENS` | `950` | Output cap per Groq call (free tier allows ~1,000 output tokens per minute) |
+| `AI_MONTHLY_TOKEN_CAP` | `0` (off) | Once the token ledger records this many tokens this month (UTC), AI steps fall back to rules |
+| `LOG_LEVEL` | `INFO` | App log level; AI failures and cap fallbacks are logged at WARNING |
+| `ENVIRONMENT`, `API_DOCS` | `development`, – | `production` hides `/docs`, `/redoc` and `/openapi.json` unless `API_DOCS=true` |

@@ -56,6 +56,9 @@ class RoughWorkAnalysis(_Strict):
     error_type: ErrorType
     efficiency: Efficiency
     abandoned_attempts: int = Field(0, ge=0, description="Visible crossed-out / restarted approaches")
+    better_approach: Optional[str] = Field(
+        None, description="Known approach that would have been faster, when efficiency is not optimal; else null"
+    )
     final_answer_in_work: Optional[str] = Field(
         None, description="Answer the work arrives at (to detect submission errors)"
     )

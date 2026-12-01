@@ -7,7 +7,8 @@ import { useStudent } from "../state/student.jsx";
 
 const TRAIT_NAMES = {
   overinvestment: "Over-investing time", premature_skipping: "Skipping too soon", repeated_revisiting: "Revisiting",
-  negative_review: "Changing right answers", fatigue: "Late-paper fatigue", previous_plan: "Last plan",
+  negative_review: "Changing right answers", fatigue: "Late-paper fatigue", subject_switching: "Jumping between subjects",
+  previous_plan: "Last plan",
 };
 
 function Timeline({ plan }) {
@@ -44,6 +45,9 @@ function PlanView({ s }) {
         <div className="note attention">Based on only {s.based_on_sittings} test{s.based_on_sittings === 1 ? "" : "s"}: treat this plan as a starting point.</div>
       ) : null}
       <p>{explanation.overview}</p>
+      {plan.usual_start && plan.usual_start !== plan.section_order[0] ? (
+        <p className="faint">You usually start with {plan.usual_start}; this plan starts with {plan.section_order[0]}.</p>
+      ) : null}
       <Timeline plan={plan} />
       <div className="grid-3">
         <div>
@@ -91,6 +95,16 @@ function PlanView({ s }) {
           </div>
         ))}
       </div>
+      {plan.question_picks ? (
+        <div>
+          <h3>Question picks for {plan.question_picks.assessment_id}</h3>
+          <p className="faint">{plan.question_picks.rule}</p>
+          <p style={{ marginTop: 6 }}><strong>First pass ({plan.question_picks.first_pass.length}):</strong>{" "}
+            {plan.question_picks.first_pass.join(", ") || "none"}</p>
+          <p style={{ marginTop: 6 }}><strong>Second pass ({plan.question_picks.second_pass.length}):</strong>{" "}
+            {plan.question_picks.second_pass.join(", ") || "none"}</p>
+        </div>
+      ) : null}
       {plan.warnings.length ? (
         <div>
           <h3>Watch out for</h3>
@@ -137,7 +151,9 @@ export default function StrategyPage() {
   const { current } = useStudent();
   const list = useApi(() => api.strategies(current), [current], { skip: !current });
   const progress = useApi(() => api.progress(current), [current], { skip: !current });
+  const papers = useApi(() => api.paperImports(), []);
   const [label, setLabel] = useState("");
+  const [paper, setPaper] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -148,7 +164,7 @@ export default function StrategyPage() {
     setBusy(true);
     setError(null);
     try {
-      await api.createStrategy(current, { exam_label: label.trim() || null });
+      await api.createStrategy(current, { exam_label: label.trim() || null, assessment_id: paper || null });
       list.reload();
     } catch (err) {
       setError(err);
@@ -171,6 +187,12 @@ export default function StrategyPage() {
         </div>
         <form className="row" onSubmit={make}>
           <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Test name (optional)" aria-label="Test name" />
+          <select value={paper} onChange={(e) => setPaper(e.target.value)} aria-label="Upcoming paper">
+            <option value="">Any JEE Main paper</option>
+            {(papers.data || []).filter((p) => p.status === "published").map((p) => (
+              <option key={p.id} value={p.assessment_id}>{p.assessment_id}{p.title ? ` – ${p.title}` : ""}</option>
+            ))}
+          </select>
           <button type="submit" disabled={busy || !tests}>{busy ? "Making the plan…" : latest ? "Make a new plan" : "Make a plan"}</button>
         </form>
       </div>

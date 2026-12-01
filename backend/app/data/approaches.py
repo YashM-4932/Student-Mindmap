@@ -2,7 +2,14 @@
 
 Gives Claude a shared vocabulary for `approach_used` and a reference for judging
 efficiency. Keys match the sample taxonomy's subtopics; unknown subtopics get none.
+
+Each list is ordered fastest-first for a typical JEE question on that subtopic, so the first
+entry is the method feedback recommends when rough work shows a slower one. The ranking is a
+coaching default, not a rule: a question-specific `better_approach` from the rough-work
+analysis takes precedence when it names one of these approaches.
 """
+
+from typing import Optional
 
 APPROACHES = {
     # Mathematics
@@ -51,3 +58,19 @@ APPROACHES = {
     "Crystal Field Theory": ["cfse_calculation", "spectrochemical_series"],
     "Periodic Trends": ["trend_rules", "exceptions_recall"],
 }
+
+
+def preferred(subtopic: str) -> Optional[str]:
+    """The curated fastest method for a subtopic, or None when the subtopic is not listed."""
+    options = APPROACHES.get(subtopic) or []
+    return options[0] if options else None
+
+
+def better_approach(subtopic: str, used: Optional[str], suggested: Optional[str] = None) -> Optional[str]:
+    """The method to recommend instead of `used`: the analysis's suggestion when it is a known
+    approach for the subtopic, else the curated preferred one; None when `used` already is it."""
+    options = APPROACHES.get(subtopic) or []
+    pick = suggested if suggested in options else (options[0] if options else None)
+    if pick is None or pick == used:
+        return None
+    return pick

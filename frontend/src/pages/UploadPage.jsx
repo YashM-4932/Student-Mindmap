@@ -33,7 +33,7 @@ export default function UploadPage() {
   const [busy, setBusy] = useState("");
   const [newStudent, setNewStudent] = useState({ student_id: "", display_name: "" });
   const [testFile, setTestFile] = useState(null);
-  const [csvMeta, setCsvMeta] = useState({ assessment_id: "", taken_at: "", title: "" });
+  const [csvMeta, setCsvMeta] = useState({ assessment_id: "", taken_at: "", title: "", kind: "mock" });
   const [uploaded, setUploaded] = useState(null);
   const [target, setTarget] = useState("");
   const [images, setImages] = useState([]);
@@ -108,6 +108,7 @@ export default function UploadPage() {
         form.append("assessment_id", csvMeta.assessment_id.trim());
         form.append("taken_at", new Date(csvMeta.taken_at).toISOString());
         if (csvMeta.title.trim()) form.append("title", csvMeta.title.trim());
+        form.append("blueprint_id", csvMeta.kind === "homework" ? "JEE_MAIN_HOMEWORK" : "JEE_MAIN_2025");
         result = await api.uploadSittingCsv(form);
       } else {
         let payload;
@@ -205,6 +206,12 @@ export default function UploadPage() {
                   onChange={(e) => setCsvMeta({ ...csvMeta, taken_at: e.target.value })} /></label>
                 <label className="field">Title <span className="faint">optional</span><input value={csvMeta.title}
                   onChange={(e) => setCsvMeta({ ...csvMeta, title: e.target.value })} /></label>
+                <label className="field">Type
+                  <select value={csvMeta.kind} onChange={(e) => setCsvMeta({ ...csvMeta, kind: e.target.value })}>
+                    <option value="mock">Timed test (JEE Main mock)</option>
+                    <option value="homework">Homework (untimed)</option>
+                  </select>
+                </label>
               </div>
             ) : null}
             <div><button type="submit" disabled={!current || !testFile || !!busy}>{busy === "test" ? "Uploading…" : "Upload results"}</button></div>

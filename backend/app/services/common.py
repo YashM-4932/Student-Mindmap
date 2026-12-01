@@ -43,6 +43,11 @@ def blueprint_of(sitting: m.Sitting) -> Blueprint:
     return Blueprint.model_validate(sitting.assessment.blueprint)
 
 
+def is_timed(sitting: m.Sitting) -> bool:
+    """False for homework: its time data is not exam behaviour (see AssessmentKind)."""
+    return (sitting.assessment.blueprint or {}).get("kind", "mock") != "homework"
+
+
 def final_quarter_split(attempts) -> Tuple[list, list]:
     """Answered questions split into (first 75%, last 25%) of the order the student opened them.
 

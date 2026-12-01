@@ -31,7 +31,7 @@ student-mindmap/
   frontend/src/   pages/ components/ (incl. dashboard/ bento test overview) services/ state/ telemetry/
   sample_data/    taxonomy, 3 sample mocks (+ CSV), synthetic rough-work images (generated)
   evaluation/     reviewed-set format for evaluating Claude on real handwriting
-  docs/           data-contract, database, ingestion, rough-work, pipeline, deploy, evaluation
+  docs/           architecture (start here), data-contract, database, ingestion, rough-work, pipeline, deploy, evaluation
   Dockerfile, docker-compose.yml
 ```
 

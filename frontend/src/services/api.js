@@ -96,7 +96,9 @@ export const api = {
   roughWork: (sid, aid) => request(`${sit(sid, aid)}/rough-work`),
   process: (sid, aid) => request(`${sit(sid, aid)}/process`, { method: "POST" }),
   report: (sid, aid) => request(`${sit(sid, aid)}/report`),
-  generateFeedback: (sid, aid) => request(`${sit(sid, aid)}/feedback`, { method: "POST" }),
+  // An existing report is returned as is; regenerate=true asks for a new one (a new AI call).
+  generateFeedback: (sid, aid, regenerate = false) =>
+    request(`${sit(sid, aid)}/feedback${regenerate ? "?regenerate=true" : ""}`, { method: "POST" }),
   profile: (sid) => request(`/students/${enc(sid)}/profile`),
   mindmap: (sid) => request(`/students/${enc(sid)}/mindmap`),
   progress: (sid) => request(`/students/${enc(sid)}/progress`),

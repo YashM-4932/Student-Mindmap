@@ -2,8 +2,10 @@
 
 No LLM is involved: marks come from the blueprint's marking scheme; time benchmarks come from
 each question's expected time, falling back to difficulty defaults when no cohort benchmark
-exists. Potential time savings are estimated only for questions whose rough work shows a
-non-optimal but valid method (fusion rule R10).
+exists. Potential time savings are estimated for questions whose rough work was rated
+"inefficient" and that took at least 1.3x the benchmark: correct answers (fusion rule R10) and
+also wrong or abandoned ones. The saving is the time above the benchmark; the faster method is
+named from the rough-work analysis or, failing that, the curated list in data/approaches.py.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import models as m
+from app.data.approaches import better_approach
 from app.schemas.analysis import Diagnosis
 from app.services.common import (
     blueprint_of,
@@ -94,9 +97,18 @@ def compute_digest(sitting: m.Sitting, diagnoses: Dict[int, m.QuestionDiagnosisR
                 "outcome": "correct" if a.is_correct else ("wrong" if attempted else "blank"),
                 "diagnosis": d.diagnosis.value if d else None,
             })
-        if d and d.diagnosis == Diagnosis.METHOD_INEFFICIENCY and d.rule_id.startswith("R10") and excess > 0:
-            savings.append({"question_id": q.question_id, "estimated_time_saved_seconds": excess,
-                            "basis": "time above benchmark with a non-optimal method shown in rough work"})
+        inputs = (d.inputs or {}) if d else {}
+        slow_method = (d is not None and d.diagnosis == Diagnosis.METHOD_INEFFICIENCY and d.rule_id.startswith("R10")) or (
+            d is not None and d.eligible_for_memory and inputs.get("efficiency") == "inefficient" and ratio >= 1.3)
+        if slow_method and excess > 0:
+            used = inputs.get("approach")
+            savings.append({
+                "question_id": q.question_id, "estimated_time_saved_seconds": excess,
+                "outcome": "correct" if a.is_correct else ("wrong" if attempted else "blank"),
+                "approach_used": used,
+                "better_approach": better_approach(q.subtopic, used, inputs.get("better_approach")),
+                "basis": "time above benchmark with a non-optimal method shown in rough work",
+            })
 
     visited = [a for a in attempts if a.visits]
     answered = [a for a in attempts if a.student_answer is not None]

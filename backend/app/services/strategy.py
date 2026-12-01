@@ -30,9 +30,10 @@ from app.ai import ledger
 from app.ai.claude import Claude, ClaudeUnavailable
 from app.core.config import Settings
 from app.schemas.assessment import Blueprint, QuestionType
-from app.services.common import DEFAULT_EXPECTED_SECONDS, time_ratio
+from app.services.common import DEFAULT_EXPECTED_SECONDS, is_timed, skill_path, time_ratio
 from app.services.context_builder import Context, build_strategy_context
-from app.services.feedback import _NUMBER, _IDS, _fmt  # same number-claim checker as feedback
+from app.services.feedback import _NUMBER, _IDS, _fmt, time_issues, time_numbers  # same checker as feedback
+from app.services import navigation
 from app.services.memory import TRAIT_THRESHOLDS
 
 DIFFICULTY_MIX = {"easy": 0.3, "medium": 0.5, "hard": 0.2}  # assumed paper mix for planning
@@ -53,7 +54,10 @@ def _fast_answer_accuracy(db: Session, student_id: str, limit: int = 5) -> Optio
                                .order_by(m.Sitting.taken_at.desc()).limit(limit)))
     fast = []
     for s in sittings:
-        for a in crud.get_sitting(db, s.id).attempts:
+        full = crud.get_sitting(db, s.id)
+        if not is_timed(full):
+            continue  # homework speed is not exam speed
+        for a in full.attempts:
             if a.student_answer is not None and a.question.question_type == QuestionType.MCQ_SINGLE and time_ratio(a) < 0.35:
                 fast.append(bool(a.is_correct))
     if len(fast) < 5:
@@ -77,7 +81,56 @@ def _largest_remainder(weights: Dict[str, float], total: int, minimum: int = 1) 
 # --------------------------------------------------------------------------------- plan
 
 
-def build_plan(db: Session, student_id: str, blueprint: Blueprint) -> dict:
+def _recent_navigation(db: Session, student_id: str, limit: int = 5) -> List[dict]:
+    """Navigation summaries of the student's latest timed tests, newest first."""
+    rows = db.execute(
+        select(m.SessionDigest.metrics, m.Assessment.blueprint)
+        .join(m.Sitting, m.Sitting.id == m.SessionDigest.sitting_id)
+        .join(m.Assessment, m.Assessment.id == m.Sitting.assessment_id)
+        .where(m.Sitting.student_id == student_id)
+        .order_by(m.Sitting.taken_at.desc())
+    ).all()
+    out = []
+    for metrics, bp in rows:
+        if (bp or {}).get("kind") == "homework":
+            continue  # homework order is not exam navigation
+        nav = (metrics or {}).get("navigation")
+        if nav:
+            out.append(nav)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _question_picks(db: Session, student_id: str, paper: m.Assessment, section_order: List[str]) -> dict:
+    """Per-question first/second-pass picks for an upcoming paper, from the student's mastery.
+
+    Mastery is read at the most specific level with enough evidence (subtopic, then topic, then
+    subject, each needing 3+ attempts); otherwise the prior. Every number here is Python's."""
+    states = {s.skill_key: s for s in db.scalars(select(m.SkillState).where(m.SkillState.student_id == student_id))}
+
+    def mastery(q: m.Question):
+        for level in ("subtopic", "topic", "subject"):
+            st = states.get(skill_path(q, level))
+            if st and st.attempts >= 3:
+                return st.mastery, level
+        return PRIOR_MASTERY, "prior"
+
+    rank = {sec: i for i, sec in enumerate(section_order)}
+    first, second = [], []
+    for q in sorted(paper.questions, key=lambda q: (rank.get(q.section_id, 99), q.question_id)):
+        mval, level = mastery(q)
+        diff = q.difficulty.value
+        if diff == "hard" or mval < 0.45:
+            second.append(q.question_id)
+        elif (diff == "easy" and mval >= 0.45) or mval >= 0.6:
+            first.append(q.question_id)
+    return {"assessment_id": paper.id, "first_pass": first, "second_pass": second,
+            "rule": "First pass: easy questions, and medium ones from topics you get right at least 60% of the "
+                    "time. Second pass: hard questions and topics below 45%. Everything else in between."}
+
+
+def build_plan(db: Session, student_id: str, blueprint: Blueprint, paper: Optional[m.Assessment] = None) -> dict:
     states = _subject_states(db, student_id)
     behaviour = db.get(m.BehaviorProfile, student_id)
     traits = {k: (v or {}).get("score") for k, v in (behaviour.traits if behaviour else {}).items()}
@@ -170,6 +223,7 @@ def build_plan(db: Session, student_id: str, blueprint: Blueprint) -> dict:
         "repeated_revisiting": "You reopen many questions — decide on the second visit, not the fifth.",
         "negative_review": "You have changed correct answers to wrong ones — only change an answer if you find a concrete error.",
         "fatigue": "Your accuracy drops late in the paper — take a 30-second reset at each section change.",
+        "subject_switching": "You often leave a question quickly, unanswered, to jump subjects — finish a section block before switching.",
     }
     for trait, text in trait_warnings.items():
         if high(trait):
@@ -204,12 +258,21 @@ def build_plan(db: Session, student_id: str, blueprint: Blueprint) -> dict:
         "subjects": {k: {kk: v[kk] for kk in ("mastery", "pace", "seconds_per_question", "marks_per_question", "marks_per_minute")}
                      for k, v in subjects.items()},
     }
+    nav = _recent_navigation(db, student_id)
+    usual = navigation.usual_start(nav)
+    if usual:
+        plan["usual_start"] = usual
+    if paper is not None:
+        plan["question_picks"] = _question_picks(db, student_id, paper, [s["section_id"] for s in section_plan])
     check_plan(plan, blueprint)
     rationale = [
         f"Order: {', '.join(order)} — by expected marks per minute from your mastery and pace.",
         f"{work} minutes split across sections in proportion to questions × your pace; {review} minutes kept for review.",
         f"Caps are {factor:.2f}x the benchmark times" + (" (tightened for over-investment)." if high("overinvestment") else "."),
     ]
+    if usual and usual != order[0]:
+        rationale.append(f"You usually start with {usual}; this plan starts with {order[0]} because it earns you "
+                         f"more marks per minute.")
     return {"plan": plan, "predicted": predicted, "confidence": confidence, "based_on": sittings, "rationale": rationale}
 
 
@@ -278,10 +341,12 @@ def validate_explanation(out: StrategyExplanation, plan: dict, ctx: Context,
     if unknown:
         issues.append(f"unknown rule ids: {unknown}")
     allowed = _allowed_numbers(plan, ctx.blocks, shown or {})
+    secs, mins = time_numbers(plan, ctx.blocks, shown or {})
     for text in [out.overview, out.closing, *[r.why for r in out.rules]]:
         for n in _NUMBER.findall(_IDS.sub(" ", text)):
             if _fmt(float(n)) not in allowed:
                 issues.append(f"number {n} is not in the plan: \"{text[:80]}\"")
+        issues += time_issues(text, secs, mins, "plan")
     return issues
 
 
@@ -296,9 +361,9 @@ def template_explanation(result: dict) -> dict:
 
 
 def generate(db: Session, claude: Optional[Claude], settings: Settings, student_id: str, blueprint: Blueprint,
-             exam_label: Optional[str] = None) -> m.Strategy:
+             exam_label: Optional[str] = None, paper: Optional[m.Assessment] = None) -> m.Strategy:
     crud.get_student(db, student_id)
-    result = build_plan(db, student_id, blueprint)
+    result = build_plan(db, student_id, blueprint, paper)
     ctx = build_strategy_context(db, student_id, blueprint, settings.context_token_budget)
     explanation, source = None, "template"
     if claude is not None:

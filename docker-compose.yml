@@ -31,6 +31,9 @@ services:
       CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-5}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-qwen/qwen3.8-27b}
+      GROQ_MAX_TOKENS: ${GROQ_MAX_TOKENS:-950}
+      AI_MONTHLY_TOKEN_CAP: ${AI_MONTHLY_TOKEN_CAP:-0}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
       API_AUTH_TOKEN: ${API_AUTH_TOKEN:-}
       CORS_ORIGINS: '["http://localhost:8000"]'
     ports:

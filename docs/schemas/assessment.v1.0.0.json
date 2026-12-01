@@ -57,6 +57,16 @@
       "title": "AssessmentItem",
       "type": "object"
     },
+    "AssessmentKind": {
+      "description": "What kind of work the paper is. Mock tests and exams are timed; homework is not.\n\nHomework still updates topic mastery and diagnoses, but its timing is not treated as exam\nbehaviour: it never moves pace, behaviour traits, time-based insight cards or plan scoring.",
+      "enum": [
+        "mock",
+        "exam",
+        "homework"
+      ],
+      "title": "AssessmentKind",
+      "type": "string"
+    },
     "Attempt": {
       "additionalProperties": false,
       "properties": {
@@ -156,7 +166,13 @@
         "exam_type": {
           "$ref": "#/$defs/ExamType"
         },
+        "kind": {
+          "$ref": "#/$defs/AssessmentKind",
+          "default": "mock",
+          "description": "mock | exam | homework (untimed)"
+        },
         "duration_minutes": {
+          "description": "Time limit; for homework only a nominal value",
           "maximum": 600,
           "minimum": 1,
           "title": "Duration Minutes",
@@ -516,4 +532,4 @@
   "title": "Assessment",
   "type": "object",
   "$id": "student-mindmap/assessment.v1.0.0.json"
-}
+}

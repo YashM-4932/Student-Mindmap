@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import func, select
@@ -9,6 +11,8 @@ from sqlalchemy.orm import Session
 
 from app import models as m
 from app.ai.claude import ClaudeUnavailable, Usage
+
+log = logging.getLogger(__name__)
 
 
 def record(
@@ -43,7 +47,17 @@ def record(
 
 
 def record_failure(db: Session, task: str, exc: ClaudeUnavailable, *, model: str, **kw) -> m.TokenUsage:
+    log.warning("AI %s call failed (%s, model %s): %s", task, exc.status, model, (exc.reason or "")[:300])
     return record(db, task, usage=exc.usage, model=model, status=exc.status, detail=exc.reason, **kw)
+
+
+def month_tokens(db: Session, now: Optional[datetime] = None) -> int:
+    """Input + output tokens recorded since the start of the current calendar month (UTC)."""
+    now = now or datetime.now(timezone.utc)
+    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    total = db.scalar(select(func.coalesce(func.sum(m.TokenUsage.input_tokens + m.TokenUsage.output_tokens), 0))
+                      .where(m.TokenUsage.created_at >= start))
+    return int(total or 0)
 
 
 def summary(db: Session, student_id: Optional[str] = None) -> dict:

@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
@@ -26,6 +27,13 @@ from app.services.privacy import require_token
 from app.storage import StorageError
 
 settings = get_settings()
+
+# One logging setup for the whole app (uvicorn keeps its own access log). AI failures, fallbacks
+# and pipeline errors are logged at WARNING; see app.ai.ledger.
+logging.basicConfig(
+    level=getattr(logging, settings.log_level.upper(), logging.INFO),
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
 
 
 @asynccontextmanager

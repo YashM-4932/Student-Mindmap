@@ -14,7 +14,7 @@ from app.db import get_db
 from app.schemas import Assessment
 from app.schemas.api import IngestOut, SittingDetailOut, SittingSummaryOut
 from app.schemas.blueprints import BLUEPRINTS
-from app.services import ingestion, learning_loop, memory
+from app.services import grading, ingestion, learning_loop, memory
 from app.services.csv_format import csv_to_assessment
 from app.services.rough_work import sitting_file_uris
 from app.storage import Storage, delete_quietly, get_storage
@@ -26,6 +26,12 @@ MAX_CSV_BYTES = 2 * 1024 * 1024
 
 def _ingest(db: Session, payload: Assessment, response: Response, storage: Storage, settings: Settings) -> IngestOut:
     r = ingestion.ingest_sitting(db, payload, storage=storage if settings.store_raw_payloads else None)
+    if r.created:
+        # Papers published through paper import can carry extra accepted answers or a bonus /
+        # dropped key status; grade the new sitting the same way the responses upload does.
+        full = crud.get_sitting(db, r.sitting.id)
+        if grading.apply_to_sitting(db, full):
+            r.correct = sum(1 for a in full.attempts if a.is_correct)
     db.commit()
     response.status_code = status.HTTP_201_CREATED if r.created else status.HTTP_200_OK
     return IngestOut(

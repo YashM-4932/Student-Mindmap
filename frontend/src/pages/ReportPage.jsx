@@ -111,6 +111,13 @@ function Feedback({ report, onGenerate, busy }) {
               </div>
               <p>{f.finding}</p>
               <p className="rec">{f.recommendation}</p>
+              {f.better_approaches?.length ? (
+                <p className="faint">
+                  Faster method:{" "}
+                  {f.better_approaches.map((b) => `${b.question_id}: ${b.better_approach.replace(/_/g, " ")}`
+                    + (b.approach_used ? ` instead of ${b.approach_used.replace(/_/g, " ")}` : "")).join("; ")}
+                </p>
+              ) : null}
               <div>
                 {f.question_ids.map((q) => <span className="chip" key={q}>{q}</span>)}
                 {f.insight_ids.map((id) => <span className="chip" key={id}>pattern #{id}</span>)}
@@ -319,7 +326,7 @@ export default function ReportPage() {
 
       <div style={{ marginTop: 16 }}>
         <Feedback report={report.data} busy={busy === "feedback"}
-          onGenerate={() => run("feedback", () => api.generateFeedback(current, aid))} />
+          onGenerate={() => run("feedback", () => api.generateFeedback(current, aid, Boolean(report.data?.feedback)))} />
       </div>
 
       <section className="panel" style={{ marginTop: 16 }}>

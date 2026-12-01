@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app import crud
 from app import models as m
 from app.ai.claude import Claude, get_claude
+from app.ai.ledger import month_tokens
 from app.core.config import Settings, get_settings
 from app.db import SessionLocal, get_db
 from app.schemas.api import IngestOut
@@ -188,6 +189,9 @@ def extract(
         raise crud.Conflict("extraction is already running")
     if not imp.documents:
         raise crud.Conflict("upload the question paper and answer key first")
+    if claude is not None and get_settings().ai_monthly_token_cap > 0 and \
+            month_tokens(db) >= get_settings().ai_monthly_token_cap:
+        claude = None  # monthly AI cap reached: pages wait to be read, as with no key
     imp.status = m.ImportStatus.EXTRACTING
     db.commit()
     background.add_task(_run_extraction, factory, storage, claude, import_id, body.kinds, body.force)

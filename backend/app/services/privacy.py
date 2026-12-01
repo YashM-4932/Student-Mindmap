@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import logging
 import secrets
 from typing import List, Optional, Tuple
 
@@ -25,16 +26,29 @@ from app.models.types import utcnow
 from app.services.rough_work import sitting_file_uris
 from app.storage import Storage, delete_quietly
 
+log = logging.getLogger(__name__)
+
 NO_CONSENT = "AI processing needs recorded consent (POST /api/students/{id}/consent); deterministic analysis only"
+OVER_CAP = "monthly AI token cap reached (AI_MONTHLY_TOKEN_CAP={cap}); deterministic analysis only"
 
 
 def claude_for(db: Session, student_id: str, claude: Optional[Claude]) -> Tuple[Optional[Claude], Optional[str]]:
-    """The Claude client to use for this student, or (None, reason)."""
+    """The Claude client to use for this student, or (None, reason).
+
+    AI is skipped when the student has no recorded consent, or when the month's token ledger has
+    reached AI_MONTHLY_TOKEN_CAP (cost guard; 0 = no cap)."""
     if claude is None:
         return None, None
     student = crud.get_student(db, student_id)
     if not student.consent_ai_processing:
         return None, NO_CONSENT.format(id=student_id)
+    cap = get_settings().ai_monthly_token_cap
+    if cap > 0:
+        from app.ai.ledger import month_tokens  # local import: ledger imports the AI gateway
+
+        if month_tokens(db) >= cap:
+            log.warning("AI skipped for %s: monthly token cap %s reached", student_id, cap)
+            return None, OVER_CAP.format(cap=cap)
     return claude, None
 
 

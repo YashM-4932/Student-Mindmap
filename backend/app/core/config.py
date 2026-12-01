@@ -32,6 +32,13 @@ class Settings(BaseSettings):
     # Free tier allows ~1,000 output tokens/min; Groq rejects a request whose expected output exceeds it.
     groq_max_tokens: int = 950
 
+    # Monthly AI spend guard: once the token ledger has recorded this many input+output tokens in
+    # the current calendar month (UTC), every AI step falls back to its rule-based path.
+    # 0 turns the guard off.
+    ai_monthly_token_cap: int = 0
+    # Python logging level for the app ("DEBUG", "INFO", "WARNING", ...).
+    log_level: str = "INFO"
+
     anthropic_api_key: str = ""
     claude_model: str = "claude-opus-5-5"
     claude_enabled: bool = True  # False → every AI step uses its deterministic fallback

@@ -92,6 +92,19 @@
       "title": "Abandoned Attempts",
       "type": "integer"
     },
+    "better_approach": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Known approach that would have been faster, when efficiency is not optimal; else null",
+      "title": "Better Approach"
+    },
     "final_answer_in_work": {
       "anyOf": [
         {
@@ -135,4 +148,4 @@
   "title": "RoughWorkAnalysis",
   "type": "object",
   "$id": "student-mindmap/rough_work_analysis.v1.0.0.json"
-}
+}

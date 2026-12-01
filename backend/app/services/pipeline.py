@@ -19,6 +19,7 @@ from app.ai.claude import Claude
 from app.core.config import Settings
 from app.models.types import utcnow
 from app.services import analytics, fusion, learning_loop, memory, vision
+from app.services.common import is_timed
 from app.storage import Storage
 
 
@@ -39,7 +40,8 @@ def process_sitting(
 
     loop_result = None
     if sitting.memory_applied_at is None:
-        loop_result = learning_loop.evaluate_pending(db, sitting, settings)
+        # A plan is for the next timed test; homework neither scores nor retires it.
+        loop_result = learning_loop.evaluate_pending(db, sitting, settings) if is_timed(sitting) else None
         memory_result = memory.apply_sitting(db, sitting, settings)
     elif fusion_result["changed"]:
         memory_result = memory.rebuild_student(db, sitting.student_id, settings)

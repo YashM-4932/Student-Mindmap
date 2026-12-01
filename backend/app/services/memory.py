@@ -35,18 +35,21 @@ from app import models as m
 from app.core.config import Settings
 from app.schemas.analysis import Diagnosis
 from app.schemas.assessment import Difficulty
-from app.services.common import final_quarter_split, skill_path, time_ratio
+from app.services.common import final_quarter_split, is_timed, skill_path, time_ratio
+from app.services import navigation
 from app.services.fusion import answers_match, diagnoses_for
 from app.models.types import utcnow
 
 LEVELS = ("subject", "chapter", "topic", "subtopic")
-TRAITS = ("overinvestment", "premature_skipping", "repeated_revisiting", "negative_review", "fatigue")
+TRAITS = ("overinvestment", "premature_skipping", "repeated_revisiting", "negative_review", "fatigue",
+          "subject_switching")
 TRAIT_THRESHOLDS = {
     "overinvestment": 0.15,  # share of exam time sunk into ≥2x-benchmark questions that ended wrong/blank
     "premature_skipping": 0.25,  # share of visited easy/medium questions dropped after <30% of benchmark
     "repeated_revisiting": 0.20,  # share of visited questions opened 3+ times
     "negative_review": 0.34,  # share of answer changes that turned a correct answer wrong
     "fatigue": 0.15,  # accuracy drop in the final quarter of the student's own question order
+    "subject_switching": 0.10,  # share of visits that were quick unanswered returns left for another subject
 }
 EMA_ALPHA = 0.5
 MAX_EVIDENCE_REFS = 10
@@ -57,6 +60,7 @@ TRAIT_HISTORY = 5
 
 
 def _update_skills(db: Session, sitting: m.Sitting, diagnoses) -> dict:
+    timed = is_timed(sitting)  # homework counts for mastery, not for pace
     agg: Dict[Tuple[str, str], dict] = defaultdict(lambda: {"n": 0, "c": 0, "ratio": 0.0, "concept": 0, "comp": 0})
     for a in sitting.attempts:
         if a.student_answer is None:
@@ -86,7 +90,8 @@ def _update_skills(db: Session, sitting: m.Sitting, diagnoses) -> dict:
             db.add(row)
         before = row.mastery
         prior_n = row.attempts
-        row.avg_time_ratio = round(((row.avg_time_ratio or 0.0) * prior_n + s["ratio"]) / (prior_n + s["n"]), 3)
+        if timed:
+            row.avg_time_ratio = round(((row.avg_time_ratio or 0.0) * prior_n + s["ratio"]) / (prior_n + s["n"]), 3)
         row.attempts = prior_n + s["n"]
         row.correct += s["c"]
         row.conceptual_errors += s["concept"]
@@ -104,8 +109,11 @@ def _update_skills(db: Session, sitting: m.Sitting, diagnoses) -> dict:
 # ----------------------------------------------------------------------------- Step 11
 
 
-def sitting_traits(sitting: m.Sitting) -> Dict[str, dict]:
-    """Raw trait scores for one sitting, each with the question ids that support it."""
+def sitting_traits(db: Session, sitting: m.Sitting) -> Dict[str, dict]:
+    """Raw trait scores for one sitting, each with the question ids that support it.
+
+    Also returns the sitting's navigation summary under ``_navigation`` (see services/navigation);
+    ``subject_switching`` is scored only when exam-player events exist."""
     attempts = sitting.attempts
     qid = lambda a: a.question.question_id  # noqa: E731
     total_time = sum(a.time_spent_seconds for a in attempts) or 1
@@ -122,6 +130,7 @@ def sitting_traits(sitting: m.Sitting) -> Dict[str, dict]:
         and any(answers_match(h.get("answer"), a.question) for h in (a.answer_history or [])[:-1])
     ]
     early, late = final_quarter_split(attempts)
+    nav = navigation.summarise(db, sitting)
 
     def acc(xs):
         return sum(1 for a in xs if a.is_correct) / len(xs)
@@ -142,6 +151,8 @@ def sitting_traits(sitting: m.Sitting) -> Dict[str, dict]:
                             "evidence": [qid(a) for a in flipped]},
         "fatigue": {"score": fatigue, "support": len(late),
                     "evidence": [qid(a) for a in late if not a.is_correct] if fatigue else []},
+        "subject_switching": navigation.switching_trait(nav),
+        "_navigation": nav,
     }
 
 
@@ -217,6 +228,7 @@ SUMMARIES = {
     "repeated_revisiting": "Reopens many questions three or more times.",
     "negative_review": "Changes correct answers to wrong ones while reviewing.",
     "fatigue": "Accuracy drops in the last quarter of the exam.",
+    "subject_switching": "Leaves questions quickly, unanswered, to jump to another subject.",
     "conceptual_gap": "Recurring wrong principle/formula in {scope}.",
     "method_inefficiency": "Correct but slow, non-optimal methods in {scope}.",
     "computational_slips": "Repeated arithmetic/algebra slips in {scope}.",
@@ -234,7 +246,7 @@ def _topic_present(sitting: m.Sitting, scope: str) -> bool:
     )
 
 
-def _update_insights(db: Session, sitting: m.Sitting, detected: List[dict]) -> Dict[str, int]:
+def _update_insights(db: Session, sitting: m.Sitting, detected: List[dict], timed: bool = True) -> Dict[str, int]:
     cards = {
         (c.pattern_id, c.scope): c
         for c in db.scalars(select(m.InsightCard).where(m.InsightCard.student_id == sitting.student_id))
@@ -268,6 +280,8 @@ def _update_insights(db: Session, sitting: m.Sitting, detected: List[dict]) -> D
     for key, card in cards.items():
         if key in seen or not _topic_present(sitting, card.scope):
             continue  # no new evidence either way
+        if not timed and card.pattern_id in TRAITS:
+            continue  # homework says nothing about exam-time behaviour
         if card.status == m.InsightStatus.OPEN:
             card.status = m.InsightStatus.IMPROVING
             stats["improving"] += 1
@@ -291,12 +305,22 @@ def apply_sitting(db: Session, sitting: m.Sitting, settings: Settings) -> dict:
         raise ValueError("sitting has no digest yet; run analytics first")
 
     deltas = _update_skills(db, sitting, diagnoses)
-    raw = sitting_traits(sitting)
-    traits = _update_behavior(db, sitting, raw)
-    insight_stats = _update_insights(db, sitting, _detected_patterns(sitting, diagnoses, raw))
+    raw = sitting_traits(db, sitting)
+    nav = raw.pop("_navigation")
+    if is_timed(sitting):
+        traits = _update_behavior(db, sitting, raw)
+        detected = _detected_patterns(sitting, diagnoses, raw)
+    else:
+        # Homework: timing and order are not exam behaviour, so traits and trait-based insight
+        # cards are left alone; diagnosis-based patterns (concept gaps, slips) still count.
+        profile_row = db.get(m.BehaviorProfile, sitting.student_id)
+        traits = (profile_row.traits if profile_row else {}) or {}
+        detected = [p for p in _detected_patterns(sitting, diagnoses, raw) if p["pattern_id"] not in TRAITS]
+    insight_stats = _update_insights(db, sitting, detected, timed=is_timed(sitting))
 
     digest.skill_deltas = deltas
-    digest.metrics = {**digest.metrics, "behavior": {k: {"score": v["score"], "evidence": v["evidence"]} for k, v in raw.items()}}
+    digest.metrics = {**digest.metrics, "navigation": nav,
+                      "behavior": {k: {"score": v["score"], "evidence": v["evidence"]} for k, v in raw.items()}}
     sitting.memory_applied_at = utcnow()
     db.flush()
     return {"applied": True, "skills_updated": len(deltas), "insights": insight_stats,
