@@ -1,0 +1,43 @@
+# Production-like local stack: PostgreSQL + the app (API and built frontend on :8000).
+#   docker compose up --build
+# Secrets come from your shell or a .env file next to this one (never committed).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: mindmap
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mindmap-local-only}
+      POSTGRES_DB: mindmap
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mindmap -d mindmap"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://mindmap:${POSTGRES_PASSWORD:-mindmap-local-only}@db:5432/mindmap
+      # Turns off /docs, /redoc and /openapi.json (set API_DOCS=true to keep them).
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      # AI provider. Defaults match backend/app/core/config.py; an empty value would override them,
+      # so every variable here has one. Check with: curl localhost:8000/api/health (ai_configured).
+      LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-5}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-qwen/qwen3.8-27b}
+      API_AUTH_TOKEN: ${API_AUTH_TOKEN:-}
+      CORS_ORIGINS: '["http://localhost:8000"]'
+    ports:
+      - "8000:8000"
+    volumes:
+      - storage:/data/storage
+
+volumes:
+  pgdata:
+  storage:

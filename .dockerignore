@@ -1,0 +1,10 @@
+.env
+**/__pycache__
+**/.pytest_cache
+backend/.venv
+backend/storage
+backend/*.db
+frontend/node_modules
+frontend/dist
+sample_data/rough_work
+evaluation/images

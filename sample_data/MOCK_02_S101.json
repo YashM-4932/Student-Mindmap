@@ -1,0 +1,2113 @@
+{
+  "schema_version": "1.0.0",
+  "student_id": "S101",
+  "assessment_id": "MOCK_02",
+  "title": "JEE Main Full Mock 02",
+  "taken_at": "2026-11-22T09:00:00+05:30",
+  "blueprint": {
+    "exam_type": "JEE_MAIN",
+    "duration_minutes": 180,
+    "sections": [
+      {
+        "section_id": "PHY_A",
+        "subject": "Physics",
+        "question_type": "mcq_single",
+        "num_questions": 20,
+        "max_attempts": null,
+        "marking": {
+          "correct": 4.0,
+          "incorrect": -1.0,
+          "unattempted": 0.0
+        }
+      },
+      {
+        "section_id": "PHY_B",
+        "subject": "Physics",
+        "question_type": "numerical",
+        "num_questions": 5,
+        "max_attempts": null,
+        "marking": {
+          "correct": 4.0,
+          "incorrect": -1.0,
+          "unattempted": 0.0
+        }
+      },
+      {
+        "section_id": "CHEM_A",
+        "subject": "Chemistry",
+        "question_type": "mcq_single",
+        "num_questions": 20,
+        "max_attempts": null,
+        "marking": {
+          "correct": 4.0,
+          "incorrect": -1.0,
+          "unattempted": 0.0
+        }
+      },
+      {
+        "section_id": "CHEM_B",
+        "subject": "Chemistry",
+        "question_type": "numerical",
+        "num_questions": 5,
+        "max_attempts": null,
+        "marking": {
+          "correct": 4.0,
+          "incorrect": -1.0,
+          "unattempted": 0.0
+        }
+      },
+      {
+        "section_id": "MATH_A",
+        "subject": "Mathematics",
+        "question_type": "mcq_single",
+        "num_questions": 20,
+        "max_attempts": null,
+        "marking": {
+          "correct": 4.0,
+          "incorrect": -1.0,
+          "unattempted": 0.0
+        }
+      },
+      {
+        "section_id": "MATH_B",
+        "subject": "Mathematics",
+        "question_type": "numerical",
+        "num_questions": 5,
+        "max_attempts": null,
+        "marking": {
+          "correct": 4.0,
+          "incorrect": -1.0,
+          "unattempted": 0.0
+        }
+      }
+    ]
+  },
+  "items": [
+    {
+      "question": {
+        "question_id": "Q01",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Mechanics",
+        "topic": "Rotational Motion",
+        "subtopic": "Rolling",
+        "difficulty": "medium",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Physics Q1] Rolling problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "C",
+        "status": "answered",
+        "time_spent_seconds": 177,
+        "first_seen_order": 51,
+        "first_seen_at_seconds": 8005,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q02",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Modern Physics",
+        "topic": "Nuclei",
+        "subtopic": "Radioactive Decay",
+        "difficulty": "medium",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Physics Q2] Radioactive Decay problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_answered",
+        "time_spent_seconds": 176,
+        "first_seen_order": 52,
+        "first_seen_at_seconds": 8182,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      },
+      "rough_work": {
+        "uri": null,
+        "filename": "MOCK_02_S101_Q02.jpg",
+        "page": null
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q03",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Mechanics",
+        "topic": "Laws of Motion",
+        "subtopic": "Friction",
+        "difficulty": "medium",
+        "correct_answer": "D",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Physics Q3] Friction problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "D",
+        "status": "answered",
+        "time_spent_seconds": 154,
+        "first_seen_order": 53,
+        "first_seen_at_seconds": 8358,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q04",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Thermodynamics",
+        "topic": "Laws of Thermodynamics",
+        "subtopic": "First Law",
+        "difficulty": "medium",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Physics Q4] First Law problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "C",
+        "status": "answered",
+        "time_spent_seconds": 194,
+        "first_seen_order": 54,
+        "first_seen_at_seconds": 8512,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q05",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Electromagnetism",
+        "topic": "Current Electricity",
+        "subtopic": "Kirchhoff's Laws",
+        "difficulty": "easy",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Physics Q5] Kirchhoff's Laws problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_answered",
+        "time_spent_seconds": 77,
+        "first_seen_order": 55,
+        "first_seen_at_seconds": 8706,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      },
+      "rough_work": {
+        "uri": null,
+        "filename": "MOCK_02_S101_Q05.jpg",
+        "page": null
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q06",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Thermodynamics",
+        "topic": "Laws of Thermodynamics",
+        "subtopic": "First Law",
+        "difficulty": "easy",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Physics Q6] First Law problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_answered",
+        "time_spent_seconds": 61,
+        "first_seen_order": 56,
+        "first_seen_at_seconds": 8783,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q07",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Thermodynamics",
+        "topic": "Laws of Thermodynamics",
+        "subtopic": "Carnot Engine",
+        "difficulty": "hard",
+        "correct_answer": "D",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 240,
+        "question_text": "[MOCK_02 Physics Q7] Carnot Engine problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "marked_for_review",
+        "time_spent_seconds": 39,
+        "first_seen_order": 57,
+        "first_seen_at_seconds": 8844,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q08",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Thermodynamics",
+        "topic": "Laws of Thermodynamics",
+        "subtopic": "Carnot Engine",
+        "difficulty": "medium",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Physics Q8] Carnot Engine problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "marked_for_review",
+        "time_spent_seconds": 142,
+        "first_seen_order": 58,
+        "first_seen_at_seconds": 8883,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q09",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Optics",
+        "topic": "Ray Optics",
+        "subtopic": "Lenses and Mirrors",
+        "difficulty": "medium",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Physics Q9] Lenses and Mirrors problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "A",
+        "status": "answered",
+        "time_spent_seconds": 149,
+        "first_seen_order": 59,
+        "first_seen_at_seconds": 9025,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q10",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Electromagnetism",
+        "topic": "Magnetism",
+        "subtopic": "Biot-Savart Law",
+        "difficulty": "medium",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Physics Q10] Biot-Savart Law problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_answered",
+        "time_spent_seconds": 128,
+        "first_seen_order": 60,
+        "first_seen_at_seconds": 9174,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q11",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Electromagnetism",
+        "topic": "Electrostatics",
+        "subtopic": "Capacitors",
+        "difficulty": "easy",
+        "correct_answer": "D",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Physics Q11] Capacitors problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "D",
+        "status": "answered",
+        "time_spent_seconds": 65,
+        "first_seen_order": 61,
+        "first_seen_at_seconds": 9302,
+        "visits": 1,
+        "answer_changes": 1,
+        "answer_history": [
+          {
+            "answer": "B",
+            "at_seconds": 9342
+          },
+          {
+            "answer": "D",
+            "at_seconds": 9367
+          }
+        ]
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q12",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Modern Physics",
+        "topic": "Nuclei",
+        "subtopic": "Radioactive Decay",
+        "difficulty": "hard",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 240,
+        "question_text": "[MOCK_02 Physics Q12] Radioactive Decay problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_answered",
+        "time_spent_seconds": 507,
+        "first_seen_order": 62,
+        "first_seen_at_seconds": 9367,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q13",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Electromagnetism",
+        "topic": "Current Electricity",
+        "subtopic": "Kirchhoff's Laws",
+        "difficulty": "easy",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Physics Q13] Kirchhoff's Laws problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "B",
+        "status": "answered",
+        "time_spent_seconds": 67,
+        "first_seen_order": 63,
+        "first_seen_at_seconds": 9874,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      },
+      "rough_work": {
+        "uri": null,
+        "filename": "MOCK_02_S101_Q13.jpg",
+        "page": null
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q14",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Electromagnetism",
+        "topic": "Current Electricity",
+        "subtopic": "Kirchhoff's Laws",
+        "difficulty": "easy",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Physics Q14] Kirchhoff's Laws problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "D",
+        "status": "answered",
+        "time_spent_seconds": 96,
+        "first_seen_order": 64,
+        "first_seen_at_seconds": 9941,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q15",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Electromagnetism",
+        "topic": "Electrostatics",
+        "subtopic": "Capacitors",
+        "difficulty": "easy",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Physics Q15] Capacitors problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "C",
+        "status": "answered",
+        "time_spent_seconds": 99,
+        "first_seen_order": 65,
+        "first_seen_at_seconds": 10037,
+        "visits": 1,
+        "answer_changes": 1,
+        "answer_history": [
+          {
+            "answer": "A",
+            "at_seconds": 10125
+          },
+          {
+            "answer": "C",
+            "at_seconds": 10136
+          }
+        ]
+      },
+      "rough_work": {
+        "uri": null,
+        "filename": "MOCK_02_S101_Q15.jpg",
+        "page": null
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q16",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Optics",
+        "topic": "Ray Optics",
+        "subtopic": "Lenses and Mirrors",
+        "difficulty": "medium",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Physics Q16] Lenses and Mirrors problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_answered",
+        "time_spent_seconds": 155,
+        "first_seen_order": 66,
+        "first_seen_at_seconds": 10136,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q17",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Modern Physics",
+        "topic": "Nuclei",
+        "subtopic": "Radioactive Decay",
+        "difficulty": "hard",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 240,
+        "question_text": "[MOCK_02 Physics Q17] Radioactive Decay problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "marked_for_review",
+        "time_spent_seconds": 509,
+        "first_seen_order": 67,
+        "first_seen_at_seconds": 10291,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      },
+      "rough_work": {
+        "uri": null,
+        "filename": "MOCK_02_S101_Q17.jpg",
+        "page": null
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q18",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Optics",
+        "topic": "Ray Optics",
+        "subtopic": "Lenses and Mirrors",
+        "difficulty": "medium",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Physics Q18] Lenses and Mirrors problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_visited",
+        "time_spent_seconds": 0,
+        "first_seen_order": null,
+        "first_seen_at_seconds": null,
+        "visits": 0,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q19",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Mechanics",
+        "topic": "Rotational Motion",
+        "subtopic": "Moment of Inertia",
+        "difficulty": "easy",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Physics Q19] Moment of Inertia problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_visited",
+        "time_spent_seconds": 0,
+        "first_seen_order": null,
+        "first_seen_at_seconds": null,
+        "visits": 0,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q20",
+        "section_id": "PHY_A",
+        "question_type": "mcq_single",
+        "chapter": "Mechanics",
+        "topic": "Laws of Motion",
+        "subtopic": "Constraint Motion",
+        "difficulty": "medium",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Physics Q20] Constraint Motion problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_visited",
+        "time_spent_seconds": 0,
+        "first_seen_order": null,
+        "first_seen_at_seconds": null,
+        "visits": 0,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q21",
+        "section_id": "PHY_B",
+        "question_type": "numerical",
+        "chapter": "Mechanics",
+        "topic": "Rotational Motion",
+        "subtopic": "Moment of Inertia",
+        "difficulty": "medium",
+        "correct_answer": "35",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 180,
+        "question_text": "[MOCK_02 Physics Q21] Moment of Inertia problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_visited",
+        "time_spent_seconds": 0,
+        "first_seen_order": null,
+        "first_seen_at_seconds": null,
+        "visits": 0,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q22",
+        "section_id": "PHY_B",
+        "question_type": "numerical",
+        "chapter": "Electromagnetism",
+        "topic": "Electrostatics",
+        "subtopic": "Capacitors",
+        "difficulty": "easy",
+        "correct_answer": "94",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 120,
+        "question_text": "[MOCK_02 Physics Q22] Capacitors problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_visited",
+        "time_spent_seconds": 0,
+        "first_seen_order": null,
+        "first_seen_at_seconds": null,
+        "visits": 0,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q23",
+        "section_id": "PHY_B",
+        "question_type": "numerical",
+        "chapter": "Optics",
+        "topic": "Wave Optics",
+        "subtopic": "Young's Double Slit",
+        "difficulty": "medium",
+        "correct_answer": "33",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 180,
+        "question_text": "[MOCK_02 Physics Q23] Young's Double Slit problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_visited",
+        "time_spent_seconds": 0,
+        "first_seen_order": null,
+        "first_seen_at_seconds": null,
+        "visits": 0,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q24",
+        "section_id": "PHY_B",
+        "question_type": "numerical",
+        "chapter": "Electromagnetism",
+        "topic": "Current Electricity",
+        "subtopic": "Kirchhoff's Laws",
+        "difficulty": "medium",
+        "correct_answer": "2.07",
+        "numerical_tolerance": 0.01,
+        "expected_time_seconds": 180,
+        "question_text": "[MOCK_02 Physics Q24] Kirchhoff's Laws problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_visited",
+        "time_spent_seconds": 0,
+        "first_seen_order": null,
+        "first_seen_at_seconds": null,
+        "visits": 0,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q25",
+        "section_id": "PHY_B",
+        "question_type": "numerical",
+        "chapter": "Electromagnetism",
+        "topic": "Current Electricity",
+        "subtopic": "Kirchhoff's Laws",
+        "difficulty": "medium",
+        "correct_answer": "96",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 180,
+        "question_text": "[MOCK_02 Physics Q25] Kirchhoff's Laws problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_visited",
+        "time_spent_seconds": 0,
+        "first_seen_order": null,
+        "first_seen_at_seconds": null,
+        "visits": 0,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q26",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Inorganic Chemistry",
+        "topic": "Coordination Compounds",
+        "subtopic": "Isomerism",
+        "difficulty": "easy",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Chemistry Q26] Isomerism problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "A",
+        "status": "answered",
+        "time_spent_seconds": 77,
+        "first_seen_order": 26,
+        "first_seen_at_seconds": 4392,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q27",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Organic Chemistry",
+        "topic": "Reaction Mechanisms",
+        "subtopic": "Electrophilic Addition",
+        "difficulty": "easy",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Chemistry Q27] Electrophilic Addition problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "C",
+        "status": "answered",
+        "time_spent_seconds": 109,
+        "first_seen_order": 27,
+        "first_seen_at_seconds": 4469,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q28",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Organic Chemistry",
+        "topic": "Reaction Mechanisms",
+        "subtopic": "Electrophilic Addition",
+        "difficulty": "medium",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Chemistry Q28] Electrophilic Addition problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "A",
+        "status": "answered",
+        "time_spent_seconds": 125,
+        "first_seen_order": 28,
+        "first_seen_at_seconds": 4578,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q29",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Organic Chemistry",
+        "topic": "Reaction Mechanisms",
+        "subtopic": "SN1 and SN2",
+        "difficulty": "medium",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Chemistry Q29] SN1 and SN2 problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "B",
+        "status": "answered",
+        "time_spent_seconds": 199,
+        "first_seen_order": 29,
+        "first_seen_at_seconds": 4703,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q30",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Inorganic Chemistry",
+        "topic": "Chemical Bonding",
+        "subtopic": "Hybridisation",
+        "difficulty": "medium",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Chemistry Q30] Hybridisation problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "B",
+        "status": "answered",
+        "time_spent_seconds": 152,
+        "first_seen_order": 30,
+        "first_seen_at_seconds": 4902,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q31",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Inorganic Chemistry",
+        "topic": "Chemical Bonding",
+        "subtopic": "Molecular Orbital Theory",
+        "difficulty": "medium",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Chemistry Q31] Molecular Orbital Theory problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "A",
+        "status": "answered",
+        "time_spent_seconds": 177,
+        "first_seen_order": 31,
+        "first_seen_at_seconds": 5054,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q32",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Organic Chemistry",
+        "topic": "Reaction Mechanisms",
+        "subtopic": "SN1 and SN2",
+        "difficulty": "medium",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Chemistry Q32] SN1 and SN2 problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_answered",
+        "time_spent_seconds": 113,
+        "first_seen_order": 32,
+        "first_seen_at_seconds": 5231,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q33",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Inorganic Chemistry",
+        "topic": "Chemical Bonding",
+        "subtopic": "Hybridisation",
+        "difficulty": "hard",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 240,
+        "question_text": "[MOCK_02 Chemistry Q33] Hybridisation problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "C",
+        "status": "answered",
+        "time_spent_seconds": 198,
+        "first_seen_order": 33,
+        "first_seen_at_seconds": 5344,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q34",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Inorganic Chemistry",
+        "topic": "Periodic Table",
+        "subtopic": "Periodic Trends",
+        "difficulty": "easy",
+        "correct_answer": "D",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Chemistry Q34] Periodic Trends problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "D",
+        "status": "answered",
+        "time_spent_seconds": 80,
+        "first_seen_order": 34,
+        "first_seen_at_seconds": 5542,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q35",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Physical Chemistry",
+        "topic": "Chemical Equilibrium",
+        "subtopic": "Le Chatelier's Principle",
+        "difficulty": "medium",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Chemistry Q35] Le Chatelier's Principle problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "A",
+        "status": "answered",
+        "time_spent_seconds": 127,
+        "first_seen_order": 35,
+        "first_seen_at_seconds": 5622,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q36",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Physical Chemistry",
+        "topic": "Electrochemistry",
+        "subtopic": "Nernst Equation",
+        "difficulty": "medium",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Chemistry Q36] Nernst Equation problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "C",
+        "status": "answered",
+        "time_spent_seconds": 151,
+        "first_seen_order": 36,
+        "first_seen_at_seconds": 5749,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q37",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Organic Chemistry",
+        "topic": "Reaction Mechanisms",
+        "subtopic": "SN1 and SN2",
+        "difficulty": "medium",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Chemistry Q37] SN1 and SN2 problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "marked_for_review",
+        "time_spent_seconds": 169,
+        "first_seen_order": 37,
+        "first_seen_at_seconds": 5900,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q38",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Organic Chemistry",
+        "topic": "Carbonyl Compounds",
+        "subtopic": "Aldol and Cannizzaro",
+        "difficulty": "easy",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Chemistry Q38] Aldol and Cannizzaro problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "C",
+        "status": "answered",
+        "time_spent_seconds": 115,
+        "first_seen_order": 38,
+        "first_seen_at_seconds": 6069,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q39",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Organic Chemistry",
+        "topic": "Reaction Mechanisms",
+        "subtopic": "Electrophilic Addition",
+        "difficulty": "medium",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Chemistry Q39] Electrophilic Addition problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "A",
+        "status": "answered",
+        "time_spent_seconds": 147,
+        "first_seen_order": 39,
+        "first_seen_at_seconds": 6184,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q40",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Organic Chemistry",
+        "topic": "Carbonyl Compounds",
+        "subtopic": "Aldol and Cannizzaro",
+        "difficulty": "medium",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Chemistry Q40] Aldol and Cannizzaro problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "B",
+        "status": "answered",
+        "time_spent_seconds": 151,
+        "first_seen_order": 40,
+        "first_seen_at_seconds": 6331,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q41",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Organic Chemistry",
+        "topic": "Reaction Mechanisms",
+        "subtopic": "Electrophilic Addition",
+        "difficulty": "easy",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Chemistry Q41] Electrophilic Addition problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_answered",
+        "time_spent_seconds": 83,
+        "first_seen_order": 41,
+        "first_seen_at_seconds": 6482,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q42",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Physical Chemistry",
+        "topic": "Chemical Kinetics",
+        "subtopic": "Rate Laws",
+        "difficulty": "medium",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Chemistry Q42] Rate Laws problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "marked_for_review",
+        "time_spent_seconds": 149,
+        "first_seen_order": 42,
+        "first_seen_at_seconds": 6565,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q43",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Organic Chemistry",
+        "topic": "Reaction Mechanisms",
+        "subtopic": "Electrophilic Addition",
+        "difficulty": "medium",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Chemistry Q43] Electrophilic Addition problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "A",
+        "status": "answered",
+        "time_spent_seconds": 109,
+        "first_seen_order": 43,
+        "first_seen_at_seconds": 6714,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q44",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Inorganic Chemistry",
+        "topic": "Periodic Table",
+        "subtopic": "Periodic Trends",
+        "difficulty": "medium",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Chemistry Q44] Periodic Trends problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "marked_for_review",
+        "time_spent_seconds": 176,
+        "first_seen_order": 44,
+        "first_seen_at_seconds": 6823,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q45",
+        "section_id": "CHEM_A",
+        "question_type": "mcq_single",
+        "chapter": "Inorganic Chemistry",
+        "topic": "Coordination Compounds",
+        "subtopic": "Crystal Field Theory",
+        "difficulty": "easy",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Chemistry Q45] Crystal Field Theory problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "A",
+        "status": "answered",
+        "time_spent_seconds": 69,
+        "first_seen_order": 45,
+        "first_seen_at_seconds": 6999,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q46",
+        "section_id": "CHEM_B",
+        "question_type": "numerical",
+        "chapter": "Organic Chemistry",
+        "topic": "Reaction Mechanisms",
+        "subtopic": "Electrophilic Addition",
+        "difficulty": "easy",
+        "correct_answer": "3.66",
+        "numerical_tolerance": 0.01,
+        "expected_time_seconds": 120,
+        "question_text": "[MOCK_02 Chemistry Q46] Electrophilic Addition problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "3.66",
+        "status": "answered",
+        "time_spent_seconds": 87,
+        "first_seen_order": 46,
+        "first_seen_at_seconds": 7068,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q47",
+        "section_id": "CHEM_B",
+        "question_type": "numerical",
+        "chapter": "Organic Chemistry",
+        "topic": "Carbonyl Compounds",
+        "subtopic": "Aldol and Cannizzaro",
+        "difficulty": "hard",
+        "correct_answer": "84",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 270,
+        "question_text": "[MOCK_02 Chemistry Q47] Aldol and Cannizzaro problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "84",
+        "status": "answered",
+        "time_spent_seconds": 340,
+        "first_seen_order": 47,
+        "first_seen_at_seconds": 7155,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q48",
+        "section_id": "CHEM_B",
+        "question_type": "numerical",
+        "chapter": "Organic Chemistry",
+        "topic": "Reaction Mechanisms",
+        "subtopic": "SN1 and SN2",
+        "difficulty": "easy",
+        "correct_answer": "8.93",
+        "numerical_tolerance": 0.01,
+        "expected_time_seconds": 120,
+        "question_text": "[MOCK_02 Chemistry Q48] SN1 and SN2 problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "3.93",
+        "status": "answered",
+        "time_spent_seconds": 115,
+        "first_seen_order": 48,
+        "first_seen_at_seconds": 7495,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q49",
+        "section_id": "CHEM_B",
+        "question_type": "numerical",
+        "chapter": "Physical Chemistry",
+        "topic": "Chemical Kinetics",
+        "subtopic": "Rate Laws",
+        "difficulty": "medium",
+        "correct_answer": "45",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 180,
+        "question_text": "[MOCK_02 Chemistry Q49] Rate Laws problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "45",
+        "status": "answered",
+        "time_spent_seconds": 228,
+        "first_seen_order": 49,
+        "first_seen_at_seconds": 7610,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q50",
+        "section_id": "CHEM_B",
+        "question_type": "numerical",
+        "chapter": "Organic Chemistry",
+        "topic": "Reaction Mechanisms",
+        "subtopic": "SN1 and SN2",
+        "difficulty": "medium",
+        "correct_answer": "81",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 180,
+        "question_text": "[MOCK_02 Chemistry Q50] SN1 and SN2 problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "81",
+        "status": "answered",
+        "time_spent_seconds": 167,
+        "first_seen_order": 50,
+        "first_seen_at_seconds": 7838,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q51",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Algebra",
+        "topic": "Probability",
+        "subtopic": "Conditional Probability",
+        "difficulty": "easy",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Mathematics Q51] Conditional Probability problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "C",
+        "status": "answered",
+        "time_spent_seconds": 88,
+        "first_seen_order": 1,
+        "first_seen_at_seconds": 0,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q52",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Vectors and 3D Geometry",
+        "topic": "3D Geometry",
+        "subtopic": "Lines and Planes",
+        "difficulty": "hard",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 240,
+        "question_text": "[MOCK_02 Mathematics Q52] Lines and Planes problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "C",
+        "status": "answered",
+        "time_spent_seconds": 306,
+        "first_seen_order": 2,
+        "first_seen_at_seconds": 88,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q53",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Integral Calculus",
+        "topic": "Definite Integrals",
+        "subtopic": "Properties of Definite Integrals",
+        "difficulty": "hard",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 240,
+        "question_text": "[MOCK_02 Mathematics Q53] Properties of Definite Integrals problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "marked_for_review",
+        "time_spent_seconds": 34,
+        "first_seen_order": 3,
+        "first_seen_at_seconds": 394,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q54",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Coordinate Geometry",
+        "topic": "Conic Sections",
+        "subtopic": "Parabola",
+        "difficulty": "hard",
+        "correct_answer": "D",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 240,
+        "question_text": "[MOCK_02 Mathematics Q54] Parabola problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "D",
+        "status": "answered",
+        "time_spent_seconds": 260,
+        "first_seen_order": 4,
+        "first_seen_at_seconds": 428,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      },
+      "rough_work": {
+        "uri": null,
+        "filename": "MOCK_02_S101_Q54.jpg",
+        "page": null
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q55",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Integral Calculus",
+        "topic": "Integration",
+        "subtopic": "Integration by Parts",
+        "difficulty": "medium",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Mathematics Q55] Integration by Parts problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "C",
+        "status": "answered",
+        "time_spent_seconds": 138,
+        "first_seen_order": 5,
+        "first_seen_at_seconds": 688,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      },
+      "rough_work": {
+        "uri": null,
+        "filename": "MOCK_02_S101_Q55.jpg",
+        "page": null
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q56",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Differential Calculus",
+        "topic": "Limits",
+        "subtopic": "L'Hospital's Rule",
+        "difficulty": "medium",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Mathematics Q56] L'Hospital's Rule problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "C",
+        "status": "answered",
+        "time_spent_seconds": 172,
+        "first_seen_order": 6,
+        "first_seen_at_seconds": 826,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q57",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Coordinate Geometry",
+        "topic": "Straight Lines",
+        "subtopic": "Distance and Angles",
+        "difficulty": "easy",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Mathematics Q57] Distance and Angles problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "B",
+        "status": "answered_marked_for_review",
+        "time_spent_seconds": 84,
+        "first_seen_order": 7,
+        "first_seen_at_seconds": 998,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q58",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Coordinate Geometry",
+        "topic": "Conic Sections",
+        "subtopic": "Ellipse",
+        "difficulty": "medium",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Mathematics Q58] Ellipse problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "A",
+        "status": "answered",
+        "time_spent_seconds": 182,
+        "first_seen_order": 8,
+        "first_seen_at_seconds": 1082,
+        "visits": 1,
+        "answer_changes": 1,
+        "answer_history": [
+          {
+            "answer": "B",
+            "at_seconds": 1249
+          },
+          {
+            "answer": "A",
+            "at_seconds": 1264
+          }
+        ]
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q59",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Differential Calculus",
+        "topic": "Application of Derivatives",
+        "subtopic": "Monotonicity",
+        "difficulty": "medium",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Mathematics Q59] Monotonicity problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "A",
+        "status": "answered",
+        "time_spent_seconds": 168,
+        "first_seen_order": 9,
+        "first_seen_at_seconds": 1264,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q60",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Differential Calculus",
+        "topic": "Application of Derivatives",
+        "subtopic": "Monotonicity",
+        "difficulty": "hard",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 240,
+        "question_text": "[MOCK_02 Mathematics Q60] Monotonicity problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "B",
+        "status": "answered",
+        "time_spent_seconds": 243,
+        "first_seen_order": 10,
+        "first_seen_at_seconds": 1432,
+        "visits": 1,
+        "answer_changes": 1,
+        "answer_history": [
+          {
+            "answer": "D",
+            "at_seconds": 1650
+          },
+          {
+            "answer": "B",
+            "at_seconds": 1675
+          }
+        ]
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q61",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Integral Calculus",
+        "topic": "Integration",
+        "subtopic": "Integration by Parts",
+        "difficulty": "medium",
+        "correct_answer": "D",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Mathematics Q61] Integration by Parts problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "D",
+        "status": "answered",
+        "time_spent_seconds": 166,
+        "first_seen_order": 11,
+        "first_seen_at_seconds": 1675,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q62",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Integral Calculus",
+        "topic": "Definite Integrals",
+        "subtopic": "Properties of Definite Integrals",
+        "difficulty": "hard",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 240,
+        "question_text": "[MOCK_02 Mathematics Q62] Properties of Definite Integrals problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "B",
+        "status": "answered",
+        "time_spent_seconds": 272,
+        "first_seen_order": 12,
+        "first_seen_at_seconds": 1841,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q63",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Algebra",
+        "topic": "Probability",
+        "subtopic": "Conditional Probability",
+        "difficulty": "hard",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 240,
+        "question_text": "[MOCK_02 Mathematics Q63] Conditional Probability problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "B",
+        "status": "answered",
+        "time_spent_seconds": 297,
+        "first_seen_order": 13,
+        "first_seen_at_seconds": 2113,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      },
+      "rough_work": {
+        "uri": null,
+        "filename": "MOCK_02_S101_Q63.jpg",
+        "page": null
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q64",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Integral Calculus",
+        "topic": "Definite Integrals",
+        "subtopic": "Area Under Curves",
+        "difficulty": "medium",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Mathematics Q64] Area Under Curves problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "B",
+        "status": "answered",
+        "time_spent_seconds": 151,
+        "first_seen_order": 14,
+        "first_seen_at_seconds": 2410,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q65",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Vectors and 3D Geometry",
+        "topic": "Vector Algebra",
+        "subtopic": "Dot and Cross Product",
+        "difficulty": "hard",
+        "correct_answer": "C",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 240,
+        "question_text": "[MOCK_02 Mathematics Q65] Dot and Cross Product problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "C",
+        "status": "answered",
+        "time_spent_seconds": 279,
+        "first_seen_order": 15,
+        "first_seen_at_seconds": 2561,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q66",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Integral Calculus",
+        "topic": "Integration",
+        "subtopic": "Integration by Parts",
+        "difficulty": "hard",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 240,
+        "question_text": "[MOCK_02 Mathematics Q66] Integration by Parts problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_answered",
+        "time_spent_seconds": 360,
+        "first_seen_order": 16,
+        "first_seen_at_seconds": 2840,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q67",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Integral Calculus",
+        "topic": "Integration",
+        "subtopic": "Substitution",
+        "difficulty": "easy",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Mathematics Q67] Substitution problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "A",
+        "status": "answered",
+        "time_spent_seconds": 63,
+        "first_seen_order": 17,
+        "first_seen_at_seconds": 3200,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q68",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Coordinate Geometry",
+        "topic": "Conic Sections",
+        "subtopic": "Parabola",
+        "difficulty": "easy",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 90,
+        "question_text": "[MOCK_02 Mathematics Q68] Parabola problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_answered",
+        "time_spent_seconds": 88,
+        "first_seen_order": 18,
+        "first_seen_at_seconds": 3263,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q69",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Integral Calculus",
+        "topic": "Definite Integrals",
+        "subtopic": "Properties of Definite Integrals",
+        "difficulty": "medium",
+        "correct_answer": "B",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Mathematics Q69] Properties of Definite Integrals problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "B",
+        "status": "answered",
+        "time_spent_seconds": 189,
+        "first_seen_order": 19,
+        "first_seen_at_seconds": 3351,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q70",
+        "section_id": "MATH_A",
+        "question_type": "mcq_single",
+        "chapter": "Integral Calculus",
+        "topic": "Definite Integrals",
+        "subtopic": "Properties of Definite Integrals",
+        "difficulty": "medium",
+        "correct_answer": "A",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 150,
+        "question_text": "[MOCK_02 Mathematics Q70] Properties of Definite Integrals problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": null,
+        "status": "not_answered",
+        "time_spent_seconds": 115,
+        "first_seen_order": 20,
+        "first_seen_at_seconds": 3540,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q71",
+        "section_id": "MATH_B",
+        "question_type": "numerical",
+        "chapter": "Integral Calculus",
+        "topic": "Definite Integrals",
+        "subtopic": "Properties of Definite Integrals",
+        "difficulty": "medium",
+        "correct_answer": "37",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 180,
+        "question_text": "[MOCK_02 Mathematics Q71] Properties of Definite Integrals problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "37",
+        "status": "answered",
+        "time_spent_seconds": 141,
+        "first_seen_order": 21,
+        "first_seen_at_seconds": 3655,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q72",
+        "section_id": "MATH_B",
+        "question_type": "numerical",
+        "chapter": "Differential Calculus",
+        "topic": "Limits",
+        "subtopic": "Standard Limits",
+        "difficulty": "medium",
+        "correct_answer": "97",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 180,
+        "question_text": "[MOCK_02 Mathematics Q72] Standard Limits problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "97",
+        "status": "answered",
+        "time_spent_seconds": 194,
+        "first_seen_order": 22,
+        "first_seen_at_seconds": 3796,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q73",
+        "section_id": "MATH_B",
+        "question_type": "numerical",
+        "chapter": "Algebra",
+        "topic": "Complex Numbers",
+        "subtopic": "Roots of Unity",
+        "difficulty": "easy",
+        "correct_answer": "80",
+        "numerical_tolerance": 0.0,
+        "expected_time_seconds": 120,
+        "question_text": "[MOCK_02 Mathematics Q73] Roots of Unity problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "80",
+        "status": "answered",
+        "time_spent_seconds": 95,
+        "first_seen_order": 23,
+        "first_seen_at_seconds": 3990,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q74",
+        "section_id": "MATH_B",
+        "question_type": "numerical",
+        "chapter": "Algebra",
+        "topic": "Complex Numbers",
+        "subtopic": "Modulus and Argument",
+        "difficulty": "medium",
+        "correct_answer": "9.00",
+        "numerical_tolerance": 0.01,
+        "expected_time_seconds": 180,
+        "question_text": "[MOCK_02 Mathematics Q74] Modulus and Argument problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "11.00",
+        "status": "answered",
+        "time_spent_seconds": 184,
+        "first_seen_order": 24,
+        "first_seen_at_seconds": 4085,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    },
+    {
+      "question": {
+        "question_id": "Q75",
+        "section_id": "MATH_B",
+        "question_type": "numerical",
+        "chapter": "Algebra",
+        "topic": "Complex Numbers",
+        "subtopic": "Roots of Unity",
+        "difficulty": "easy",
+        "correct_answer": "4.65",
+        "numerical_tolerance": 0.01,
+        "expected_time_seconds": 120,
+        "question_text": "[MOCK_02 Mathematics Q75] Roots of Unity problem",
+        "question_image_url": null
+      },
+      "attempt": {
+        "student_answer": "4.65",
+        "status": "answered",
+        "time_spent_seconds": 123,
+        "first_seen_order": 25,
+        "first_seen_at_seconds": 4269,
+        "visits": 1,
+        "answer_changes": 0,
+        "answer_history": []
+      }
+    }
+  ]
+}

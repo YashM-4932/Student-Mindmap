@@ -1,0 +1,138 @@
+{
+  "$defs": {
+    "Efficiency": {
+      "enum": [
+        "optimal",
+        "acceptable",
+        "inefficient",
+        "unknown"
+      ],
+      "title": "Efficiency",
+      "type": "string"
+    },
+    "ErrorType": {
+      "enum": [
+        "none",
+        "conceptual",
+        "computational",
+        "procedural",
+        "misread",
+        "incomplete",
+        "submission",
+        "undetermined"
+      ],
+      "title": "ErrorType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Structured output requested from Claude Vision for one question.",
+  "properties": {
+    "schema_version": {
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "question_id": {
+      "title": "Question Id",
+      "type": "string"
+    },
+    "legibility": {
+      "description": "0 = unreadable, 1 = fully legible",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Legibility",
+      "type": "number"
+    },
+    "approach_used": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "snake_case approach id, ideally from the curated list; null if unclear",
+      "title": "Approach Used"
+    },
+    "solution_steps": {
+      "description": "Ordered steps actually visible in the work. Never inferred.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Solution Steps",
+      "type": "array"
+    },
+    "first_wrong_step": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "0-based index into solution_steps; null if none or unknown",
+      "title": "First Wrong Step"
+    },
+    "error_type": {
+      "$ref": "#/$defs/ErrorType"
+    },
+    "efficiency": {
+      "$ref": "#/$defs/Efficiency"
+    },
+    "abandoned_attempts": {
+      "default": 0,
+      "description": "Visible crossed-out / restarted approaches",
+      "minimum": 0,
+      "title": "Abandoned Attempts",
+      "type": "integer"
+    },
+    "final_answer_in_work": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Answer the work arrives at (to detect submission errors)",
+      "title": "Final Answer In Work"
+    },
+    "confidence": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "notes": {
+      "anyOf": [
+        {
+          "maxLength": 500,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Notes"
+    }
+  },
+  "required": [
+    "question_id",
+    "legibility",
+    "error_type",
+    "efficiency",
+    "confidence"
+  ],
+  "title": "RoughWorkAnalysis",
+  "type": "object",
+  "$id": "student-mindmap/rough_work_analysis.v1.0.0.json"
+}

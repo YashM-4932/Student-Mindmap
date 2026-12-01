@@ -1,0 +1,109 @@
+{
+  "$defs": {
+    "Diagnosis": {
+      "description": "Fused per-question label (see roadmap Step 7 evidence table).",
+      "enum": [
+        "correct_efficient",
+        "method_inefficiency",
+        "conceptual_gap",
+        "computational_slip",
+        "approach_thrashing",
+        "risky_guess",
+        "submission_error",
+        "skipped",
+        "insufficient_evidence"
+      ],
+      "title": "Diagnosis",
+      "type": "string"
+    },
+    "EvidenceSource": {
+      "enum": [
+        "telemetry",
+        "rough_work"
+      ],
+      "title": "EvidenceSource",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Derived diagnosis. Raw evidence stays in its own records so this is auditable.",
+  "properties": {
+    "schema_version": {
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "assessment_id": {
+      "title": "Assessment Id",
+      "type": "string"
+    },
+    "question_id": {
+      "title": "Question Id",
+      "type": "string"
+    },
+    "diagnosis": {
+      "$ref": "#/$defs/Diagnosis"
+    },
+    "secondary": {
+      "items": {
+        "$ref": "#/$defs/Diagnosis"
+      },
+      "title": "Secondary",
+      "type": "array"
+    },
+    "is_correct": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Is Correct"
+    },
+    "rule_id": {
+      "description": "Which deterministic rule fired, e.g. R3_slow_correct_nonoptimal",
+      "title": "Rule Id",
+      "type": "string"
+    },
+    "evidence_sources": {
+      "items": {
+        "$ref": "#/$defs/EvidenceSource"
+      },
+      "minItems": 1,
+      "title": "Evidence Sources",
+      "type": "array"
+    },
+    "confidence": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "eligible_for_memory": {
+      "description": "False when confidence is below threshold; then it must not update L3 memory",
+      "title": "Eligible For Memory",
+      "type": "boolean"
+    },
+    "rationale": {
+      "maxLength": 500,
+      "title": "Rationale",
+      "type": "string"
+    }
+  },
+  "required": [
+    "assessment_id",
+    "question_id",
+    "diagnosis",
+    "rule_id",
+    "evidence_sources",
+    "confidence",
+    "eligible_for_memory",
+    "rationale"
+  ],
+  "title": "QuestionDiagnosis",
+  "type": "object",
+  "$id": "student-mindmap/question_diagnosis.v1.0.0.json"
+}

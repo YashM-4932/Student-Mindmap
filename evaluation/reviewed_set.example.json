@@ -1,0 +1,51 @@
+[
+  {
+    "id": "ex01",
+    "image": "images/ex01.jpg",
+    "question": {
+      "question_id": "Q14",
+      "subject": "Mathematics",
+      "chapter": "Integral Calculus",
+      "topic": "Integration",
+      "subtopic": "Integration by Parts",
+      "difficulty": "medium",
+      "question_type": "mcq_single",
+      "question_text": "Evaluate the integral of x e^x dx. (A) e^x + C (B) x e^x - e^x + C (C) x e^x + C (D) x^2 e^x / 2 + C",
+      "correct_answer": "B"
+    },
+    "student_answer": "C",
+    "reviewed": {
+      "approach_used": "integration_by_parts",
+      "approach_alternates": ["tabular_integration"],
+      "error_type": "computational",
+      "first_wrong_step_text": "Dropped the minus sign before the second integral",
+      "legible": true,
+      "reviewer": "initials",
+      "notes": "Correct choice of u and dv; sign slip in the last line."
+    }
+  },
+  {
+    "id": "ex02",
+    "image": "images/ex02.jpg",
+    "question": {
+      "question_id": "Q31",
+      "subject": "Physics",
+      "chapter": "Electromagnetism",
+      "topic": "Electrostatics",
+      "subtopic": "Gauss's Law",
+      "difficulty": "hard",
+      "question_type": "numerical",
+      "question_text": "A sphere of radius R carries uniform charge density rho. Find the field at r = R/2 (in units of rho R / epsilon0).",
+      "correct_answer": "0.17"
+    },
+    "student_answer": "0.5",
+    "reviewed": {
+      "approach_used": "gaussian_surface_symmetry",
+      "error_type": "conceptual",
+      "first_wrong_step_text": "Used the total charge of the sphere inside the Gaussian surface",
+      "legible": true,
+      "reviewer": "initials",
+      "notes": "Enclosed charge should scale with (r/R)^3."
+    }
+  }
+]

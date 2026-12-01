@@ -1,0 +1,519 @@
+{
+  "$defs": {
+    "AnswerChange": {
+      "additionalProperties": false,
+      "properties": {
+        "answer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Answer after the change; null = cleared",
+          "title": "Answer"
+        },
+        "at_seconds": {
+          "description": "Seconds since exam start",
+          "minimum": 0,
+          "title": "At Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at_seconds"
+      ],
+      "title": "AnswerChange",
+      "type": "object"
+    },
+    "AssessmentItem": {
+      "additionalProperties": false,
+      "properties": {
+        "question": {
+          "$ref": "#/$defs/Question"
+        },
+        "attempt": {
+          "$ref": "#/$defs/Attempt"
+        },
+        "rough_work": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoughWorkRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "question",
+        "attempt"
+      ],
+      "title": "AssessmentItem",
+      "type": "object"
+    },
+    "Attempt": {
+      "additionalProperties": false,
+      "properties": {
+        "student_answer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Final saved answer; null if blank",
+          "title": "Student Answer"
+        },
+        "status": {
+          "$ref": "#/$defs/AttemptStatus"
+        },
+        "time_spent_seconds": {
+          "description": "Total dwell time across all visits",
+          "minimum": 0,
+          "title": "Time Spent Seconds",
+          "type": "integer"
+        },
+        "first_seen_order": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1 = first question opened; null if never visited",
+          "title": "First Seen Order"
+        },
+        "first_seen_at_seconds": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Seen At Seconds"
+        },
+        "visits": {
+          "default": 0,
+          "description": "Number of times the question was opened",
+          "minimum": 0,
+          "title": "Visits",
+          "type": "integer"
+        },
+        "answer_changes": {
+          "default": 0,
+          "description": "Times the saved answer was changed/cleared",
+          "minimum": 0,
+          "title": "Answer Changes",
+          "type": "integer"
+        },
+        "answer_history": {
+          "items": {
+            "$ref": "#/$defs/AnswerChange"
+          },
+          "title": "Answer History",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "time_spent_seconds"
+      ],
+      "title": "Attempt",
+      "type": "object"
+    },
+    "AttemptStatus": {
+      "description": "Final state of the question when the exam ended (JEE Main CBT palette).",
+      "enum": [
+        "answered",
+        "answered_marked_for_review",
+        "marked_for_review",
+        "not_answered",
+        "not_visited"
+      ],
+      "title": "AttemptStatus",
+      "type": "string"
+    },
+    "Blueprint": {
+      "additionalProperties": false,
+      "properties": {
+        "exam_type": {
+          "$ref": "#/$defs/ExamType"
+        },
+        "duration_minutes": {
+          "maximum": 600,
+          "minimum": 1,
+          "title": "Duration Minutes",
+          "type": "integer"
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/Section"
+          },
+          "minItems": 1,
+          "title": "Sections",
+          "type": "array"
+        }
+      },
+      "required": [
+        "exam_type",
+        "duration_minutes",
+        "sections"
+      ],
+      "title": "Blueprint",
+      "type": "object"
+    },
+    "Difficulty": {
+      "enum": [
+        "easy",
+        "medium",
+        "hard"
+      ],
+      "title": "Difficulty",
+      "type": "string"
+    },
+    "ExamType": {
+      "enum": [
+        "JEE_MAIN"
+      ],
+      "title": "ExamType",
+      "type": "string"
+    },
+    "MarkingScheme": {
+      "additionalProperties": false,
+      "properties": {
+        "correct": {
+          "description": "Marks for a correct answer",
+          "exclusiveMinimum": 0,
+          "title": "Correct",
+          "type": "number"
+        },
+        "incorrect": {
+          "description": "Marks for a wrong answer (0 or negative)",
+          "maximum": 0,
+          "title": "Incorrect",
+          "type": "number"
+        },
+        "unattempted": {
+          "default": 0,
+          "description": "Marks for a blank answer",
+          "title": "Unattempted",
+          "type": "number"
+        }
+      },
+      "required": [
+        "correct",
+        "incorrect"
+      ],
+      "title": "MarkingScheme",
+      "type": "object"
+    },
+    "Question": {
+      "additionalProperties": false,
+      "properties": {
+        "question_id": {
+          "examples": [
+            "Q14"
+          ],
+          "pattern": "^[A-Za-z0-9_\\-]{1,64}$",
+          "title": "Question Id",
+          "type": "string"
+        },
+        "section_id": {
+          "pattern": "^[A-Za-z0-9_\\-]{1,64}$",
+          "title": "Section Id",
+          "type": "string"
+        },
+        "question_type": {
+          "$ref": "#/$defs/QuestionType"
+        },
+        "chapter": {
+          "examples": [
+            "Integral Calculus"
+          ],
+          "minLength": 1,
+          "title": "Chapter",
+          "type": "string"
+        },
+        "topic": {
+          "examples": [
+            "Integration"
+          ],
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        },
+        "subtopic": {
+          "examples": [
+            "Integration by Parts"
+          ],
+          "minLength": 1,
+          "title": "Subtopic",
+          "type": "string"
+        },
+        "difficulty": {
+          "$ref": "#/$defs/Difficulty"
+        },
+        "correct_answer": {
+          "examples": [
+            "B",
+            "2.5"
+          ],
+          "title": "Correct Answer",
+          "type": "string"
+        },
+        "numerical_tolerance": {
+          "default": 0.0,
+          "description": "Absolute tolerance when comparing numerical answers",
+          "minimum": 0,
+          "title": "Numerical Tolerance",
+          "type": "number"
+        },
+        "expected_time_seconds": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Benchmark solving time; falls back to difficulty defaults if null",
+          "title": "Expected Time Seconds"
+        },
+        "question_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Statement or a reference to it",
+          "title": "Question Text"
+        },
+        "question_image_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Question Image Url"
+        }
+      },
+      "required": [
+        "question_id",
+        "section_id",
+        "question_type",
+        "chapter",
+        "topic",
+        "subtopic",
+        "difficulty",
+        "correct_answer"
+      ],
+      "title": "Question",
+      "type": "object"
+    },
+    "QuestionType": {
+      "enum": [
+        "mcq_single",
+        "numerical"
+      ],
+      "title": "QuestionType",
+      "type": "string"
+    },
+    "RoughWorkRef": {
+      "additionalProperties": false,
+      "description": "Pointer to a rough-work image. Binary data never goes in the payload/DB.",
+      "properties": {
+        "uri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Object-storage URI once uploaded (Step 5)",
+          "title": "Uri"
+        },
+        "filename": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Local file name to match during bulk upload (e.g. MOCK_01_Q14.jpg)",
+          "title": "Filename"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page"
+        }
+      },
+      "title": "RoughWorkRef",
+      "type": "object"
+    },
+    "Section": {
+      "additionalProperties": false,
+      "properties": {
+        "section_id": {
+          "examples": [
+            "MATH_A"
+          ],
+          "pattern": "^[A-Za-z0-9_\\-]{1,64}$",
+          "title": "Section Id",
+          "type": "string"
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject"
+        },
+        "question_type": {
+          "$ref": "#/$defs/QuestionType"
+        },
+        "num_questions": {
+          "minimum": 1,
+          "title": "Num Questions",
+          "type": "integer"
+        },
+        "max_attempts": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Max questions that will be evaluated (e.g. 5 of 10 numericals)",
+          "title": "Max Attempts"
+        },
+        "marking": {
+          "$ref": "#/$defs/MarkingScheme"
+        }
+      },
+      "required": [
+        "section_id",
+        "subject",
+        "question_type",
+        "num_questions",
+        "marking"
+      ],
+      "title": "Section",
+      "type": "object"
+    },
+    "Subject": {
+      "enum": [
+        "Physics",
+        "Chemistry",
+        "Mathematics"
+      ],
+      "title": "Subject",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": "1.0.0",
+      "pattern": "^1\\.\\d+\\.\\d+$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "student_id": {
+      "examples": [
+        "S101"
+      ],
+      "pattern": "^[A-Za-z0-9_\\-]{1,64}$",
+      "title": "Student Id",
+      "type": "string"
+    },
+    "assessment_id": {
+      "examples": [
+        "MOCK_01"
+      ],
+      "pattern": "^[A-Za-z0-9_\\-]{1,64}$",
+      "title": "Assessment Id",
+      "type": "string"
+    },
+    "title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Title"
+    },
+    "taken_at": {
+      "format": "date-time",
+      "title": "Taken At",
+      "type": "string"
+    },
+    "blueprint": {
+      "$ref": "#/$defs/Blueprint"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/AssessmentItem"
+      },
+      "minItems": 1,
+      "title": "Items",
+      "type": "array"
+    }
+  },
+  "required": [
+    "student_id",
+    "assessment_id",
+    "taken_at",
+    "blueprint",
+    "items"
+  ],
+  "title": "Assessment",
+  "type": "object",
+  "$id": "student-mindmap/assessment.v1.0.0.json"
+}
