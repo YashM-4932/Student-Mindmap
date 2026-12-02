@@ -30,7 +30,7 @@ from app import models as m
 from app.ai import ledger
 from app.ai.claude import Claude, ClaudeUnavailable
 from app.core.config import Settings
-from app.data.approaches import APPROACHES
+from app.data.approaches import approaches_for
 from app.schemas.analysis import Efficiency, ErrorType, RoughWorkAnalysis
 from app.services.common import expected_seconds, time_ratio
 from app.storage import Storage, StorageError
@@ -132,7 +132,7 @@ def _image_block(storage: Storage, uri: str, max_edge: int) -> dict:
 
 def question_prompt(a: m.QuestionAttempt) -> str:
     q = a.question
-    approaches = APPROACHES.get(q.subtopic, [])
+    approaches = approaches_for(q.subtopic)
     lines = [
         f"Question {q.question_id} — {q.subject.value} / {q.chapter} / {q.topic} / {q.subtopic}",
         f"Difficulty: {q.difficulty.value}. Answer type: {q.question_type.value}.",

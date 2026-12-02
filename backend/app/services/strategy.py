@@ -29,6 +29,7 @@ from app import models as m
 from app.ai import ledger
 from app.ai.claude import Claude, ClaudeUnavailable
 from app.core.config import Settings
+from app.data.concepts import label_for_key
 from app.schemas.assessment import Blueprint, QuestionType
 from app.services.common import DEFAULT_EXPECTED_SECONDS, is_timed, skill_path, time_ratio
 from app.services.context_builder import Context, build_strategy_context
@@ -214,7 +215,7 @@ def build_plan(db: Session, student_id: str, blueprint: Blueprint, paper: Option
                   "numbers": {"stall_after_seconds": {d: caps[d] // 2 for d in caps}}})
     if weak:
         rules.append({"id": "defer_weak_topics", "rule": "Leave questions from your weakest topics for the second pass.",
-                      "numbers": {"topics": len(weak)}, "topics": weak})
+                      "numbers": {"topics": len(weak)}, "topics": [label_for_key(k) for k in weak]})
 
     warnings = []
     trait_warnings = {

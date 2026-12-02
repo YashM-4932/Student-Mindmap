@@ -26,7 +26,8 @@ from app import crud
 from app import models as m
 from app.schemas.analysis import Diagnosis
 from app.schemas.assessment import Blueprint
-from app.services.common import expected_seconds, skill_path, time_ratio
+from app.data.concepts import label_for_key
+from app.services.common import expected_seconds, skill_label, skill_path, time_ratio
 from app.services.fusion import diagnoses_for
 
 CHARS_PER_TOKEN = 3.5  # conservative for compact JSON
@@ -96,7 +97,7 @@ def get_compact_profile(db: Session, student_id: str, *, focus_topics: Optional[
     behaviour = db.get(m.BehaviorProfile, student_id)
 
     def topic(s: m.SkillState) -> dict:
-        return {"topic": s.skill_key, "mastery": round(s.mastery, 2), "attempts": s.attempts,
+        return {"topic": label_for_key(s.skill_key), "mastery": round(s.mastery, 2), "attempts": s.attempts,
                 "conceptual_errors": s.conceptual_errors, "computational_errors": s.computational_errors,
                 "time_ratio": s.avg_time_ratio}
 
@@ -132,7 +133,7 @@ def get_tested_topics(db: Session, sitting: m.Sitting) -> List[dict]:
     out = []
     for key, c in counts.items():
         s = states.get(key)
-        out.append({"topic": key, "this_test": c,
+        out.append({"topic": label_for_key(key), "this_test": c,
                     "mastery": round(s.mastery, 2) if s else None, "attempts": s.attempts if s else 0,
                     "conceptual_errors": s.conceptual_errors if s else 0})
     out.sort(key=lambda t: (0.5 if t["mastery"] is None else t["mastery"], t["topic"]))
@@ -172,7 +173,7 @@ def get_top_problem_attempts(db: Session, sitting: m.Sitting, limit: int = 8) ->
     for _, a, d in scored[:limit]:
         q = a.question
         item = {
-            "question_id": q.question_id, "topic": skill_path(q, "subtopic"), "difficulty": q.difficulty.value,
+            "question_id": q.question_id, "topic": skill_label(q, "subtopic"), "difficulty": q.difficulty.value,
             "outcome": "correct" if a.is_correct else ("wrong" if a.student_answer is not None else "blank"),
             "diagnosis": d.diagnosis.value, "confidence": d.confidence, "time_spent_seconds": a.time_spent_seconds,
             "expected_seconds": expected_seconds(q), "rationale": d.rationale[:200],
@@ -207,7 +208,7 @@ def get_relevant_insights(db: Session, student_id: str, sitting: Optional[m.Sitt
                 -(c.last_seen_at.timestamp() if c.last_seen_at else 0))
 
     return [
-        {"insight_id": c.id, "pattern": c.pattern_id, "scope": c.scope, "status": c.status.value,
+        {"insight_id": c.id, "pattern": c.pattern_id, "scope": label_for_key(c.scope), "status": c.status.value,
          "seen_in_assessments": c.frequency, "severity": round(c.severity, 2), "summary": c.summary}
         for c in sorted(cards, key=rank)[:limit]
     ]

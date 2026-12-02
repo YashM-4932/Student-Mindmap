@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Optional, Tuple
 
 from app import models as m
+from app.data.concepts import resolve_question
 from app.schemas.assessment import Blueprint, QuestionType
 
 # Fallback benchmark solving times when a question has no expected_time_seconds
@@ -24,10 +25,15 @@ def time_ratio(a: m.QuestionAttempt) -> float:
 
 
 def skill_path(q: m.Question, level: str) -> str:
-    """Taxonomy key: Subject/Chapter/Topic/Subtopic truncated to the given level."""
-    parts = [q.subject.value, q.chapter, q.topic, q.subtopic]
-    depth = {"subject": 1, "chapter": 2, "topic": 3, "subtopic": 4}[level]
-    return "/".join(parts[:depth])
+    """Memory key: the question's canonical concept id path (subject/chapter/topic/subtopic ids)
+    truncated to the given level. Aliases and renamed names resolve to the same key; names not in
+    the taxonomy get provisional ``x:`` ids (see app.data.concepts)."""
+    return resolve_question(q).key(level)
+
+
+def skill_label(q: m.Question, level: str) -> str:
+    """Display path for the same node: canonical names, e.g. Mathematics/Integral Calculus/Integration."""
+    return resolve_question(q).label(level)
 
 
 def marks_for(a: m.QuestionAttempt, bp: Blueprint) -> float:

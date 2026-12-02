@@ -11,7 +11,7 @@ from app import models as m
 from app.ai import ledger
 from app.ai.claude import Claude, get_claude
 from app.core.config import Settings, get_settings
-from app.data.taxonomy import TAXONOMY
+from app.data import concepts
 from app.db import get_db
 from app.schemas.blueprints import BLUEPRINTS
 from app.services import context_builder, fusion, memory, pipeline, privacy
@@ -82,7 +82,7 @@ def student_profile(student_id: str, db: Session = Depends(get_db)) -> dict:
 @router.get("/students/{student_id}/mindmap")
 def student_mindmap(student_id: str, db: Session = Depends(get_db)) -> dict:
     crud.get_student(db, student_id)
-    return memory.mindmap(db, student_id, TAXONOMY)
+    return memory.mindmap(db, student_id, concepts.tree())
 
 
 @router.get("/students/{student_id}/progress")

@@ -76,7 +76,7 @@ def test_memory_updates_incrementally_and_only_once(client):
         if s["level"] != "subtopic":
             continue
         before = first.get(key, {"attempts": 0})["attempts"]
-        assert s["attempts"] == before + answered2.get(key.split("/")[-1], 0)
+        assert s["attempts"] == before + answered2.get(s["name"], 0)
         assert s["mastery"] == pytest.approx((s["correct"] + 1) / (s["attempts"] + 2), abs=1e-4)
     assert profile(client)["sittings"] == 2
     deltas = report(client, "MOCK_02")["skill_deltas"]
@@ -144,7 +144,7 @@ def test_late_rough_work_evidence_rebuilds_memory(client):
     d = next(x for x in report(client, "MOCK_01")["diagnoses"] if x["question_id"] == qid)
     assert d["diagnosis"] == "conceptual_gap" and "rough_work" in d["evidence_sources"]
     key = f"{topic['subject'] if 'subject' in topic else 'Physics'}"
-    subtopic_key = next(k for k in skills(client) if k.endswith("/" + topic["subtopic"]))
+    subtopic_key = next(k for k, s in skills(client).items() if s["name"] == topic["subtopic"])
     assert skills(client)[subtopic_key]["conceptual_errors"] == 1
     assert client.get("/api/usage").json()["by_task"][0]["task"] == "vision"
 

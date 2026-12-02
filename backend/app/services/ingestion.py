@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from app import crud
 from app import models as m
 from app import schemas as s
+from app.data.concepts import resolve
 from app.storage import Storage, StorageError
 
 log = logging.getLogger(__name__)
@@ -133,8 +134,28 @@ def ingest_sitting(db: Session, a: s.Assessment, storage: Optional[Storage] = No
                 db, att, uri=it.rough_work.uri, filename=it.rough_work.filename, page=it.rough_work.page or 1
             )
     result = _summarise(db, sitting, created=True, paper_created=paper_created)
-    result.warnings = warnings
+    result.warnings = warnings + unmapped_concepts(a.blueprint, [it.question for it in a.items])
     return result
+
+
+def unmapped_concepts(bp: s.Blueprint, questions: List[s.Question], limit: int = 10) -> List[str]:
+    """Warnings for chapter/topic/subtopic names the taxonomy does not know.
+
+    Such questions are still accepted and tracked in memory under provisional ids (one per
+    distinct name, case-insensitive), so nothing is lost; adding the names to the taxonomy as
+    nodes or aliases and rebuilding memory folds that history into the real concepts."""
+    found: Dict[str, List[str]] = {}
+    for q in questions:
+        sec = bp.section(q.section_id)
+        if sec is None:
+            continue
+        r = resolve(sec.subject.value, q.chapter, q.topic, q.subtopic)
+        if r.unmapped:
+            found.setdefault(f"{r.label('subtopic')} (not in taxonomy: {', '.join(r.unmapped)})", []).append(q.question_id)
+        elif r.note:
+            found.setdefault(f"{r.note}; filed under {r.label('subtopic')}", []).append(q.question_id)
+    out = [f"concept {path}: {', '.join(qids)}" for path, qids in found.items()]
+    return out[:limit] + ([f"...and {len(out) - limit} more concept warnings"] if len(out) > limit else [])
 
 
 def _summarise(db: Session, sitting: m.Sitting, created: bool, paper_created: bool) -> IngestResult:

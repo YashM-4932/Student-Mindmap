@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 from app import crud
 from app import models as m
 from app.core.config import Settings
+from app.data import concepts
 from app.schemas.analysis import Diagnosis
 from app.schemas.assessment import Difficulty
 from app.services.common import final_quarter_split, is_timed, skill_path, time_ratio
@@ -262,7 +263,7 @@ def _update_insights(db: Session, sitting: m.Sitting, detected: List[dict], time
             card = m.InsightCard(
                 student_id=sitting.student_id, pattern_id=p["pattern_id"], scope=p["scope"],
                 status=m.InsightStatus.CANDIDATE, frequency=1, severity=round(p["severity"], 3),
-                summary=SUMMARIES[p["pattern_id"]].format(scope=p["scope"]), evidence_refs=refs[:MAX_EVIDENCE_REFS],
+                summary=SUMMARIES[p["pattern_id"]].format(scope=concepts.label_for_key(p["scope"])), evidence_refs=refs[:MAX_EVIDENCE_REFS],
                 first_seen_at=sitting.taken_at, last_seen_at=sitting.taken_at,
             )
             db.add(card)
@@ -363,8 +364,10 @@ def profile(db: Session, student_id: str) -> dict:
 
 
 def skill_dict(s: m.SkillState) -> dict:
+    label = concepts.label_for_key(s.skill_key)
     return {
-        "skill_key": s.skill_key, "level": s.level.value, "attempts": s.attempts, "correct": s.correct,
+        "skill_key": s.skill_key, "name": label.split("/")[-1], "label": label,
+        "mapped": concepts.UNMAPPED_PREFIX not in s.skill_key, "level": s.level.value, "attempts": s.attempts, "correct": s.correct,
         "mastery": s.mastery, "confidence": s.confidence, "trend": s.trend, "avg_time_ratio": s.avg_time_ratio,
         "conceptual_errors": s.conceptual_errors, "computational_errors": s.computational_errors,
         "last_attempt_at": s.last_attempt_at.isoformat() if s.last_attempt_at else None,
@@ -373,7 +376,8 @@ def skill_dict(s: m.SkillState) -> dict:
 
 def insight_dict(c: m.InsightCard) -> dict:
     return {
-        "id": c.id, "pattern_id": c.pattern_id, "scope": c.scope, "status": c.status.value,
+        "id": c.id, "pattern_id": c.pattern_id, "scope": c.scope,
+        "scope_label": concepts.label_for_key(c.scope) if c.scope != "global" else "global", "status": c.status.value,
         "frequency": c.frequency, "confidence": c.confidence, "severity": c.severity, "summary": c.summary,
         "evidence_refs": c.evidence_refs,
         "first_seen_at": c.first_seen_at.isoformat() if c.first_seen_at else None,
@@ -381,30 +385,44 @@ def insight_dict(c: m.InsightCard) -> dict:
     }
 
 
-def mindmap(db: Session, student_id: str, taxonomy: Optional[dict] = None) -> dict:
-    """Subject → chapter → topic → subtopic tree with mastery where the student has evidence."""
+def mindmap(db: Session, student_id: str, taxonomy: Optional[list] = None) -> dict:
+    """Subject → chapter → topic → subtopic tree with mastery where the student has evidence.
+
+    Nodes are keyed by concept id path (the same keys as skill_states) and named with canonical
+    names. ``taxonomy`` is ``concepts.tree()`` (or None for only the student's own evidence).
+    Evidence for nodes outside the taxonomy (provisional ``x:`` ids) is never hidden: it is added
+    under its nearest known parent, flagged ``mapped: false``."""
     states = {s.skill_key: s for s in db.scalars(select(m.SkillState).where(m.SkillState.student_id == student_id))}
 
-    def node(key: str, name: str, level: str, children: list) -> dict:
+    def node(key: str, name: str, level: str) -> dict:
         s = states.get(key)
-        return {"key": key, "name": name, "level": level, "children": children,
+        return {"key": key, "name": name, "level": level, "children": [],
+                "mapped": concepts.UNMAPPED_PREFIX not in key,
                 "mastery": s.mastery if s else None, "attempts": s.attempts if s else 0,
                 "confidence": s.confidence if s else 0.0, "trend": s.trend if s else None}
 
-    if taxonomy is None:  # build the tree from the student's own evidence
-        taxonomy = {}
-        for key in states:
-            parts = key.split("/")
-            if len(parts) == 4:
-                taxonomy.setdefault(parts[0], {}).setdefault(parts[1], {}).setdefault(parts[2], []).append(parts[3])
-    roots = []
-    for subj, chapters in taxonomy.items():
-        ch_nodes = []
-        for ch, topics in chapters.items():
-            tp_nodes = []
-            for tp, subs in topics.items():
-                st_nodes = [node(f"{subj}/{ch}/{tp}/{st}", st, "subtopic", []) for st in subs]
-                tp_nodes.append(node(f"{subj}/{ch}/{tp}", tp, "topic", st_nodes))
-            ch_nodes.append(node(f"{subj}/{ch}", ch, "chapter", tp_nodes))
-        roots.append(node(subj, subj, "subject", ch_nodes))
+    by_key: Dict[str, dict] = {}
+    roots: List[dict] = []
+
+    def build(tnode: dict, depth: int, parent: Optional[dict]) -> None:
+        n = node(tnode["key"], tnode["name"], LEVELS[depth])
+        by_key[n["key"]] = n
+        (parent["children"] if parent else roots).append(n)
+        for child in tnode["children"]:
+            build(child, depth + 1, n)
+
+    for t in taxonomy or []:
+        build(t, 0, None)
+    # Evidence not in the layout (unmapped names, or everything when no taxonomy is given),
+    # parents before children so each lands under its nearest known parent.
+    for key in sorted(states, key=lambda k: (k.count("/"), k)):
+        if key in by_key:
+            continue
+        parts = key.split("/")
+        parent = by_key.get("/".join(parts[:-1])) if len(parts) > 1 else None
+        if len(parts) > 1 and parent is None:
+            continue  # parent level had no evidence of its own; cannot happen for memory rows
+        n = node(key, concepts.name_for_key(key), LEVELS[len(parts) - 1])
+        by_key[key] = n
+        (parent["children"] if parent else roots).append(n)
     return {"student_id": student_id, "tree": roots}

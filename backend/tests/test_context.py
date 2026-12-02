@@ -75,10 +75,10 @@ def _paper_with_weaker_untested_topics(client, db):
 
 def test_feedback_context_always_has_every_tested_topic(client, db):
     from app.services import context_builder as cb
-    from app.services.common import skill_path
+    from app.services.common import skill_label
 
     sitting = _paper_with_weaker_untested_topics(client, db)
-    tested = {skill_path(a.question, "topic") for a in sitting.attempts}
+    tested = {skill_label(a.question, "topic") for a in sitting.attempts}
     ctx = cb.build_feedback_context(db, sitting, BUDGET)
 
     got = [t["topic"] for t in ctx.blocks["tested_topics"]]

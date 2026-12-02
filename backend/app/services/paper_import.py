@@ -28,6 +28,7 @@ from app import models as m
 from app import schemas as s
 from app.ai.claude import Claude
 from app.core.config import Settings
+from app.data.concepts import find_subtopic
 from app.models.types import utcnow
 from app.schemas.assessment import _normalize_answer
 from app.services import grading, paper_extraction, paper_pages
@@ -421,7 +422,6 @@ def check_draft(d: m.QuestionDraft, low_conf: float) -> List[dict]:
 def rebuild_drafts(db: Session, imp: m.PaperImport, low_conf: Optional[float] = None) -> None:
     low_conf = import_settings().low_confidence if low_conf is None else low_conf
     bp = s.Blueprint.model_validate(imp.blueprint)
-    taxonomy = paper_extraction.subtopic_index()
     stitched, import_issues = _assign_slots(_stitch(imp), bp)
     existing = {d.question_id: d for d in imp.drafts}
     keep: set = set()
@@ -455,11 +455,11 @@ def rebuild_drafts(db: Session, imp: m.PaperImport, low_conf: Optional[float] = 
             meta["subject"]["conflict"] = f"page header says {it.subject}, blueprint slot is {sec.subject.value}"
         if it.printed_difficulty:
             meta["difficulty"] = {"source": "printed", "confidence": conf, "provenance": prov}
-        if it.subtopic and it.subtopic in taxonomy:
-            subj, chapter, topic = taxonomy[it.subtopic]
-            if not sec or subj == sec.subject.value:
-                fields.update(subtopic=it.subtopic, chapter=chapter, topic=topic)
-                meta["subtopic"] = {"source": "extracted", "confidence": conf, "provenance": prov}
+        found = find_subtopic(it.subtopic, sec.subject.value if sec else None) if it.subtopic else None
+        if found:  # name or alias; stored under the canonical names
+            _, chapter, topic, subtopic = found.names
+            fields.update(subtopic=subtopic, chapter=chapter, topic=topic)
+            meta["subtopic"] = {"source": "extracted", "confidence": conf, "provenance": prov}
         if it.unclear:
             meta["_unclear"] = {"fields": sorted(set(it.unclear))}
 
@@ -553,12 +553,12 @@ def update_draft(db: Session, imp: m.PaperImport, question_id: str, changes: dic
     if unknown:
         raise crud.Conflict(f"cannot edit {sorted(unknown)}")
     f, meta = dict(d.fields), dict(d.field_meta)
-    taxonomy = paper_extraction.subtopic_index()
     for name, value in changes.items():
         if name == "subtopic" and value is not None:
-            if value not in taxonomy:
+            found = find_subtopic(value)  # name or alias, matched case-insensitively
+            if found is None:
                 raise crud.Conflict(f"unknown subtopic {value!r}")
-            subj, chapter, topic = taxonomy[value]
+            subj, chapter, topic, value = found.names
             if f.get("subject") and subj != f["subject"]:
                 raise crud.Conflict(f"{value} is a {subj} subtopic, this question is {f['subject']}")
             f["chapter"], f["topic"] = chapter, topic

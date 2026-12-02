@@ -27,6 +27,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 from app import models as m
 from app.schemas.analysis import Diagnosis
 from app.schemas.assessment import Blueprint, _normalize_answer
+from app.data.concepts import resolve_question
 from app.services.common import blueprint_of, expected_seconds
 from app.services.event_replay import Timeline, replay
 from app.services.fusion import answers_match
@@ -204,7 +205,7 @@ def _rows(sitting: m.Sitting, bp: Blueprint, diagnoses: Dict[int, m.QuestionDiag
             first_look_answer = a.student_answer if first_look_known else None
 
         out.append(Row(
-            attempt=a, question_id=qid, subject=q.subject.value, chapter=q.chapter,
+            attempt=a, question_id=qid, subject=q.subject.value, chapter=resolve_question(q).names[1],  # canonical name
             difficulty=q.difficulty.value, allotted=allotted, spent=spent,
             ratio=round(ratio, 2) if ratio is not None else None, outcome=outcome, efficiency=eff,
             category=_category(outcome, eff), marks=score_of(a.student_answer, q, bp),

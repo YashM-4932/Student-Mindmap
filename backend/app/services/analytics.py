@@ -24,7 +24,7 @@ from app.services.common import (
     expected_seconds,
     final_quarter_split,
     marks_for,
-    skill_path,
+    skill_label,
     time_ratio,
 )
 
@@ -69,7 +69,7 @@ def compute_digest(sitting: m.Sitting, diagnoses: Dict[int, m.QuestionDiagnosisR
         benchmark_sources["question" if q.expected_time_seconds else "difficulty_default"] += 1
         for key, bucket in (
             (q.section_id, by_section), (q.subject.value, by_subject),
-            (q.difficulty.value, by_difficulty), (skill_path(q, "topic"), by_topic),
+            (q.difficulty.value, by_difficulty), (skill_label(q, "topic"), by_topic),
         ):
             b = bucket[key]
             b["questions"] += 1
@@ -91,7 +91,7 @@ def compute_digest(sitting: m.Sitting, diagnoses: Dict[int, m.QuestionDiagnosisR
         excess = a.time_spent_seconds - expected_seconds(q)
         if a.visits and (ratio >= 2.0 or (ratio >= 1.5 and not a.is_correct)):
             sinks.append({
-                "question_id": q.question_id, "topic": skill_path(q, "topic"), "difficulty": q.difficulty.value,
+                "question_id": q.question_id, "topic": skill_label(q, "topic"), "difficulty": q.difficulty.value,
                 "time_spent_seconds": a.time_spent_seconds, "expected_seconds": expected_seconds(q),
                 "excess_seconds": excess, "time_ratio": round(ratio, 2),
                 "outcome": "correct" if a.is_correct else ("wrong" if attempted else "blank"),

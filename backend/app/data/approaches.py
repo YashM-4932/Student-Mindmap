@@ -9,7 +9,9 @@ coaching default, not a rule: a question-specific `better_approach` from the rou
 analysis takes precedence when it names one of these approaches.
 """
 
-from typing import Optional
+from typing import List, Optional
+
+from app.data.concepts import canonical_subtopic
 
 APPROACHES = {
     # Mathematics
@@ -60,16 +62,21 @@ APPROACHES = {
 }
 
 
+def approaches_for(subtopic: str) -> List[str]:
+    """Curated approaches for a subtopic given by name or alias ([] when not listed)."""
+    return APPROACHES.get(canonical_subtopic(subtopic or "")) or []
+
+
 def preferred(subtopic: str) -> Optional[str]:
     """The curated fastest method for a subtopic, or None when the subtopic is not listed."""
-    options = APPROACHES.get(subtopic) or []
+    options = approaches_for(subtopic)
     return options[0] if options else None
 
 
 def better_approach(subtopic: str, used: Optional[str], suggested: Optional[str] = None) -> Optional[str]:
     """The method to recommend instead of `used`: the analysis's suggestion when it is a known
     approach for the subtopic, else the curated preferred one; None when `used` already is it."""
-    options = APPROACHES.get(subtopic) or []
+    options = approaches_for(subtopic)
     pick = suggested if suggested in options else (options[0] if options else None)
     if pick is None or pick == used:
         return None

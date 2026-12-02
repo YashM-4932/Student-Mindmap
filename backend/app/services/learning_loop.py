@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from app import models as m
 from app.core.config import Settings
+from app.data.concepts import key_for_path, label_for_key
 from app.services.common import blueprint_of, marks_for, skill_path
 
 OUTDATED = "outdated"  # plan built on, or evaluated against, a sitting that was later deleted
@@ -91,14 +92,16 @@ def evaluate(strategy: m.Strategy, sitting: m.Sitting, prior: Dict[str, float]) 
 
     # --- targeted weaknesses --------------------------------------------------------------
     weak = []
-    for topic in plan.get("weak_topics", []):
+    for stored in plan.get("weak_topics", []):
+        topic = key_for_path(stored)  # plans saved before concept ids hold name paths
+        label = label_for_key(topic)
         in_topic = [a for a in answered if skill_path(a.question, "topic") == topic]
         if not in_topic:
-            weak.append({"topic": topic, "attempted": 0, "result": "not tested"})
+            weak.append({"topic": label, "topic_key": topic, "attempted": 0, "result": "not tested"})
             continue
         acc = sum(1 for a in in_topic if a.is_correct) / len(in_topic)
         before = prior.get(topic, 0.5)
-        weak.append({"topic": topic, "attempted": len(in_topic), "accuracy": round(acc, 2),
+        weak.append({"topic": label, "topic_key": topic, "attempted": len(in_topic), "accuracy": round(acc, 2),
                      "prior_mastery": round(before, 2),
                      "result": "improved" if acc > before + 0.05 else ("worse" if acc < before - 0.05 else "about the same")})
 
