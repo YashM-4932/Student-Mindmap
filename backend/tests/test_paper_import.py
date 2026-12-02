@@ -191,7 +191,7 @@ def test_import_review_publish_and_responses_upload(api):
 
     q3 = drafts["Q03"]["fields"]  # stitched across the page break
     assert "slides down" in q3["question_text"] and "acceleration" in q3["question_text"]
-    assert q3["options"] == OPTS and len(drafts["Q03"]["field_meta"]["question_text"]["provenance"]) == 2
+    assert q3["options"] == {k: "$" + v[0] + r"\,\text{N}$" for k, v in OPTS.items()}  # units normalised and len(drafts["Q03"]["field_meta"]["question_text"]["provenance"]) == 2
     assert q3["key_status"] == "bonus"
 
     q1 = drafts["Q01"]

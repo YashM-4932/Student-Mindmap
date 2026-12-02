@@ -97,6 +97,13 @@ class AnswerKeyPageOutput(_Out):
 COMMON_RULES = """Transcribe only what is printed on the page. Never solve a question, never invent
 text, options or answers, and never guess a value you cannot read: use null and list the field
 in `unclear` (or give a low confidence). Write math in LaTeX between $...$.
+Write a number and its unit as ONE LaTeX span with the unit in \\text{}: $10\\,\\text{N}$,
+$2\\,\\text{m/s}^{2}$, $3 \\times 10^{8}\\,\\text{m/s}$. Never leave part of a unit in plain text and
+part in LaTeX (not "m/s$^2$").
+Never stand in for a word or symbol you cannot read with a placeholder such as a box,
+$\\blacksquare$, $\\square$, "?" or the replacement character: read it from the page image. If you
+still cannot read it, write [unreadable] there, list the field in `unclear` and give a confidence
+below 0.5.
 Boxes are [x0, y0, x1, y1] as fractions of the page width and height (0 = left/top)."""
 
 QUESTION_SYSTEM = f"""You read ONE scanned page of a JEE-style question paper and list every question on it.

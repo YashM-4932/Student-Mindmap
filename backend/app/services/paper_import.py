@@ -32,6 +32,7 @@ from app.data.concepts import find_subtopic
 from app.models.types import utcnow
 from app.schemas.assessment import _normalize_answer
 from app.services import grading, paper_extraction, paper_pages
+from app.services.paper_text import UNREADABLE, normalize_units, scrub_placeholders
 from app.storage import Storage
 
 log = logging.getLogger(__name__)
@@ -445,6 +446,33 @@ def _placeholder_answer(qtype: Optional[str]) -> str:
     return "0" if qtype == "numerical" else "A"
 
 
+def _clean_text_fields(fields: dict, meta: dict) -> None:
+    """Units into one LaTeX span, and any unreadable-glyph placeholder into [unreadable] with the
+    field's confidence capped at 0.3 (check_draft then blocks publishing until it is typed in)."""
+    if fields.get("question_text"):
+        txt, bad = scrub_placeholders(normalize_units(fields["question_text"]))
+        fields["question_text"] = txt
+        if bad:
+            meta["question_text"]["confidence"] = min(meta["question_text"]["confidence"], 0.3)
+    if fields.get("options"):
+        opts, bad_any = {}, False
+        for k, v in fields["options"].items():
+            v, bad = scrub_placeholders(normalize_units(v) if v else v)
+            opts[k], bad_any = v, bad_any or bad
+        fields["options"] = opts
+        if bad_any:
+            meta["options"]["confidence"] = min(meta["options"]["confidence"], 0.3)
+
+
+def _unreadable_fields(f: dict) -> List[str]:
+    out = []
+    if UNREADABLE in (f.get("question_text") or ""):
+        out.append("question_text")
+    if any(UNREADABLE in (v or "") for v in (f.get("options") or {}).values()):
+        out.append("options")
+    return out
+
+
 def check_draft(d: m.QuestionDraft, low_conf: float) -> List[dict]:
     f, meta = d.fields, d.field_meta
     issues: List[dict] = []
@@ -464,9 +492,21 @@ def check_draft(d: m.QuestionDraft, low_conf: float) -> List[dict]:
         issues.append(_issue(
             "missing_difficulty", "difficulty is not printed; set it here or from the question bank", True, "difficulty"))
     if not f.get("subtopic") or not f.get("chapter") or not f.get("topic"):
-        issues.append(_issue("missing_topic", "pick the chapter, topic and subtopic", True, "subtopic"))
+        note = meta.get("_no_subtopic")
+        if note is None:
+            msg = "pick the chapter, topic and subtopic"
+        elif note.get("proposed"):
+            msg = (f"the AI suggested {note['proposed']!r}, which is not in the subject list; "
+                   "pick the closest subtopic or add it to the list")
+        else:
+            msg = "no subtopic in the subject list fits this question; pick the closest one or add it to the list"
+        issues.append(_issue("missing_topic", msg, True, "subtopic"))
     if not (f.get("question_text") or "").strip():
         issues.append(_issue("empty_stem", "no question text was read", False, "question_text"))
+    for name in _unreadable_fields(f):
+        issues.append(_issue(
+            "unreadable", f"{name.replace('_', ' ')}: part of it could not be read from the paper and shows as "
+            f"{UNREADABLE}; type it in from the page image", True, name))
     if f.get("question_type") == "mcq_single":
         opts = f.get("options") or {}
         n = sum(1 for k in "ABCD" if (opts.get(k) or "").strip())
@@ -525,8 +565,11 @@ def rebuild_drafts(db: Session, imp: m.PaperImport, low_conf: Optional[float] = 
             _, chapter, topic, subtopic = found.names
             fields.update(subtopic=subtopic, chapter=chapter, topic=topic)
             meta["subtopic"] = {"source": "extracted", "confidence": conf, "provenance": prov}
+        elif it.stem:
+            meta["_no_subtopic"] = {"proposed": it.subtopic}  # shown in the form's missing-topic note
         if it.unclear:
             meta["_unclear"] = {"fields": sorted(set(it.unclear))}
+        _clean_text_fields(fields, meta)
 
         d = existing.get(qid)
         if d is None:
