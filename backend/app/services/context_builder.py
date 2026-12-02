@@ -2,11 +2,12 @@
 
 Storage may grow with history; the context placed in any single prompt may not. Each recipe
 selects a few compact blocks with SQL filters and simple ranking (skill relevance, severity,
-recency) — no vector search — then enforces a token budget: lists in the lowest-priority
-blocks are trimmed first, then whole blocks are dropped, until the estimate fits.
+recency) — no vector search — then enforces a token budget in strict priority order: the
+lowest-priority block is trimmed and then dropped before the next one up is touched.
 
 Recipes:
-  feedback(student, sitting)  → assessment digest, top problem attempts, relevant insights, profile
+  feedback(student, sitting)  → assessment digest, tested topics, top problem attempts, relevant insights,
+                                profile (weakest topics NOT in this test)
   strategy(student, blueprint) → profile, recent performance (≤5 digests), insights, exam blueprint
 """
 
@@ -15,6 +16,7 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass, field
+from collections import defaultdict
 from typing import Any, Dict, List, Optional, Set
 
 from sqlalchemy import select
@@ -52,21 +54,22 @@ class Context:
 
 
 def _fit(blocks: Dict[str, Any], priority: List[str], budget: int) -> Context:
-    """Trim lists from the least important block upwards, then drop blocks, until under budget."""
+    """Strict priority: starting from the least important block, trim its list (from the end) and
+    then drop it, before touching the next block up, until under budget. A more important block
+    is therefore never cut while a less important one is still present. The most important
+    block is never dropped."""
     blocks = {k: v for k, v in blocks.items()}
     trimmed, dropped = [], []
-    for name in reversed(priority):
+    for i, name in enumerate(reversed(priority)):
         while estimate_tokens(blocks) > budget and isinstance(blocks.get(name), list) and len(blocks[name]) > 1:
             blocks[name] = blocks[name][:-1]
             if name not in trimmed:
                 trimmed.append(name)
         if estimate_tokens(blocks) <= budget:
             break
-    for name in reversed(priority[1:]):  # never drop the most important block
-        if estimate_tokens(blocks) <= budget:
-            break
-        blocks.pop(name, None)
-        dropped.append(name)
+        if i < len(priority) - 1 and name in blocks:
+            blocks.pop(name)
+            dropped.append(name)
     stats = {
         "tokens_estimate": estimate_tokens(blocks),
         "budget": budget,
@@ -84,10 +87,12 @@ def get_compact_profile(db: Session, student_id: str, *, focus_topics: Optional[
                         weak: int = 6, strong: int = 3) -> dict:
     states = list(db.scalars(select(m.SkillState).where(m.SkillState.student_id == student_id)))
     topics = [s for s in states if s.level == m.SkillLevel.TOPIC and s.attempts >= 2]
+    # Topics in the current test are reported in full by get_tested_topics, so here they are left
+    # out and the slots go to the weakest (and strongest) topics the test did not cover.
     focus_topics = focus_topics or set()
-    # Weakest first; topics in this exam break ties ahead of others.
-    weakest = sorted(topics, key=lambda s: (s.mastery, s.skill_key not in focus_topics))[:weak]
-    strongest = sorted(topics, key=lambda s: -s.mastery)[:strong]
+    others = [s for s in topics if s.skill_key not in focus_topics]
+    weakest = sorted(others, key=lambda s: (s.mastery, s.skill_key))[:weak]
+    strongest = sorted(others, key=lambda s: (-s.mastery, s.skill_key))[:strong]
     behaviour = db.get(m.BehaviorProfile, student_id)
 
     def topic(s: m.SkillState) -> dict:
@@ -106,6 +111,32 @@ def get_compact_profile(db: Session, student_id: str, *, focus_topics: Optional[
         "strong_topics": [topic(s) for s in strongest if s not in weakest],
         "behaviour": {k: v.get("score") for k, v in (behaviour.traits if behaviour else {}).items()},
     }
+
+
+def get_tested_topics(db: Session, sitting: m.Sitting) -> List[dict]:
+    """Every topic in this test, with the student's memory for it, weakest first.
+
+    Always part of the feedback context (its own block, ranked just below the digest), so a
+    tested topic is never pushed out by weaker topics the test did not cover. Weakest first means
+    budget trimming, which cuts from the end of a list, drops the strongest tested topics first.
+    Topics with no memory yet (nothing answered) have mastery null and sort at the 0.5 prior."""
+    states = {s.skill_key: s for s in db.scalars(select(m.SkillState).where(
+        m.SkillState.student_id == sitting.student_id, m.SkillState.level == m.SkillLevel.TOPIC))}
+    counts: Dict[str, Dict[str, int]] = defaultdict(lambda: {"questions": 0, "answered": 0, "correct": 0})
+    for a in sitting.attempts:
+        c = counts[skill_path(a.question, "topic")]
+        c["questions"] += 1
+        if a.student_answer is not None:
+            c["answered"] += 1
+            c["correct"] += int(bool(a.is_correct))
+    out = []
+    for key, c in counts.items():
+        s = states.get(key)
+        out.append({"topic": key, "this_test": c,
+                    "mastery": round(s.mastery, 2) if s else None, "attempts": s.attempts if s else 0,
+                    "conceptual_errors": s.conceptual_errors if s else 0})
+    out.sort(key=lambda t: (0.5 if t["mastery"] is None else t["mastery"], t["topic"]))
+    return out
 
 
 def get_session_digest(db: Session, sitting: m.Sitting) -> dict:
@@ -207,11 +238,12 @@ def build_feedback_context(db: Session, sitting: m.Sitting, budget: int) -> Cont
     focus = {skill_path(a.question, "topic") for a in sitting.attempts}
     blocks = {
         "assessment": get_session_digest(db, sitting),
+        "tested_topics": get_tested_topics(db, sitting),
         "problem_attempts": get_top_problem_attempts(db, sitting, limit=8),
         "historical_insights": get_relevant_insights(db, sitting.student_id, sitting, limit=6),
         "profile": get_compact_profile(db, sitting.student_id, focus_topics=focus),
     }
-    return _fit(blocks, ["assessment", "problem_attempts", "historical_insights", "profile"], budget)
+    return _fit(blocks, ["assessment", "tested_topics", "problem_attempts", "historical_insights", "profile"], budget)
 
 
 def build_strategy_context(db: Session, student_id: str, blueprint: Blueprint, budget: int) -> Context:

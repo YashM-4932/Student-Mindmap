@@ -53,3 +53,65 @@ def test_budget_trims_lowest_priority_first():
     ctx = cb._fit(blocks, ["a", "b", "c"], budget=150)
     assert "a" in ctx.blocks and ctx.tokens <= 150
     assert ctx.stats["trimmed"][0] == "c"  # least important trimmed first
+
+
+# --------------------------------------------------------------------- tested-topic retrieval
+
+
+def _paper_with_weaker_untested_topics(client, db):
+    """One processed mock, plus 10 untested topics that are all weaker than anything tested."""
+    from app import crud
+    from app import models as m
+
+    add_student(client, "S101")
+    upload_and_process(client, sample("MOCK_01_S101.json"), "S101")
+    for i in range(10):
+        db.add(m.SkillState(student_id="S101", skill_key=f"Physics/Untested/Topic {i:02d}", level=m.SkillLevel.TOPIC,
+                            attempts=20, correct=0, conceptual_errors=5, computational_errors=0, mastery=0.01,
+                            confidence=0.8))
+    db.commit()
+    return crud.get_sitting_for(db, "S101", "MOCK_01")
+
+
+def test_feedback_context_always_has_every_tested_topic(client, db):
+    from app.services import context_builder as cb
+    from app.services.common import skill_path
+
+    sitting = _paper_with_weaker_untested_topics(client, db)
+    tested = {skill_path(a.question, "topic") for a in sitting.attempts}
+    ctx = cb.build_feedback_context(db, sitting, BUDGET)
+
+    got = [t["topic"] for t in ctx.blocks["tested_topics"]]
+    assert set(got) == tested and len(got) == len(tested)
+    masteries = [0.5 if t["mastery"] is None else t["mastery"] for t in ctx.blocks["tested_topics"]]
+    assert masteries == sorted(masteries)  # weakest first, so trimming drops the strongest
+    assert sum(t["this_test"]["questions"] for t in ctx.blocks["tested_topics"]) == len(sitting.attempts)
+    # The weaker untested topics fill the profile's slots instead of displacing tested ones.
+    weak = [t["topic"] for t in ctx.blocks["profile"]["weak_topics"]]
+    assert weak and all(t.startswith("Physics/Untested/") for t in weak)
+
+
+def test_tested_topics_outrank_profile_under_a_tight_budget(client, db):
+    from app.services import context_builder as cb
+
+    sitting = _paper_with_weaker_untested_topics(client, db)
+    full = cb.build_feedback_context(db, sitting, BUDGET)
+    tight = full.stats["per_block"]["assessment"] + full.stats["per_block"]["tested_topics"] + 40
+    ctx = cb.build_feedback_context(db, sitting, tight)
+    assert "profile" in ctx.stats["dropped"]
+    assert ctx.blocks["tested_topics"] == full.blocks["tested_topics"]
+
+
+def test_upload_endpoint_context_includes_tested_topics(client):
+    add_student(client, "S101")
+    upload_and_process(client, sample("MOCK_01_S101.json"), "S101")
+    fb = client.get("/api/students/S101/sittings/MOCK_01/context/feedback").json()
+    assert fb["blocks"]["tested_topics"] and fb["stats"]["tokens_estimate"] <= BUDGET
+
+
+def test_budget_drops_a_lower_block_before_trimming_a_higher_one():
+    from app.services import context_builder as cb
+
+    blocks = {"a": {"keep": "x"}, "b": ["y" * 50] * 10, "c": ["z" * 50] * 10}
+    ctx = cb._fit(blocks, ["a", "b", "c"], budget=cb.estimate_tokens({"a": {"keep": "x"}, "b": ["y" * 50] * 10}))
+    assert ctx.stats["dropped"] == ["c"] and len(ctx.blocks["b"]) == 10

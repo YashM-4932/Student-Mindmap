@@ -64,7 +64,9 @@ Use ONLY the facts in the context JSON you are given.
    marks unless that exact figure is in the context. When unsure, describe it in words.
 3. Cover, where the evidence supports it: conceptual mistakes, calculation slips, inefficient
    approaches, time management and positive patterns. Leave a category out rather than speculate.
-4. Recommendations must be specific to this student: what to practise and what to do
+4. tested_topics lists every topic in this test with the student's mastery so far; profile.weak_topics
+   are weak topics this test did not cover. Prefer what this test showed.
+   Recommendations must be specific to this student: what to practise and what to do
    differently in the next exam. When potential_time_savings names a better_approach for a
    question, say which method to use instead (by that name, in plain words).
 5. At most 5 findings and 3 next steps. Keep the summary to 2 sentences and each finding and
@@ -309,7 +311,10 @@ def template_report(ctx: Context) -> dict:
                        "finding": f"{best[0]} was your most accurate subject.",
                        "recommendation": f"Start with {best[0]} to bank marks early."})
 
-    weak = [t["topic"].split("/")[-1] for t in ctx.blocks.get("profile", {}).get("weak_topics", [])[:3]]
+    # Weak topics from this test first (practice where the student just lost marks), then others.
+    tested = [t for t in ctx.blocks.get("tested_topics", []) if t["mastery"] is not None and t["mastery"] < 0.5]
+    others = ctx.blocks.get("profile", {}).get("weak_topics", [])
+    weak = [t["topic"].split("/")[-1] for t in (tested + others)[:3]]
     out = FeedbackOutput(
         summary=(f"You scored {_fmt(a['score']['marks'])} out of {_fmt(a['score']['max_marks'])}, answering "
                  f"{a['score']['attempted']} questions with {a['score']['correct']} correct."),
