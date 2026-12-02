@@ -61,3 +61,6 @@
 .papers .pi-table td.pi-row-actions { text-align: right; white-space: nowrap; }
 .papers .pi-table td.pi-row-actions button { padding: 4px 10px; font-size: 0.85rem; }
 .papers .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Live reading bar (shares the ReadingProgress look) */
+.papers .rp.pi-reading { position: static; border: 1px solid var(--grid); border-radius: var(--radius-control); margin: 0 0 14px; }

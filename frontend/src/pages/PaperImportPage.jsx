@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import PageViewer from "../components/papers/PageViewer.jsx";
+import "../components/ReadingProgress.css";
 import QuestionForm from "../components/papers/QuestionForm.jsx";
 import { ErrorNote, Fold, Loading } from "../components/ui.jsx";
 import { useApi } from "../hooks/useApi.js";
@@ -82,6 +83,24 @@ function Uploads({ imp, onChange, setError }) {
           </section>
         );
       })}
+    </div>
+  );
+}
+
+/** Live "reading page X of N" bar while the AI reads the scans (the server reports each page). */
+function ReadingStatus({ live }) {
+  const total = live?.total || 0;
+  const done = Math.min(live?.done || 0, total);
+  const pct = total ? Math.round((100 * done) / total) : 0;
+  const text = total ? `Page ${Math.min(done + 1, total)} of ${total} · ${pct}% done` : "Starting…";
+  return (
+    <div className="rp pi-reading" role="progressbar" aria-label="Reading pages"
+         aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={text}>
+      <div className="rp-head">
+        <span className="rp-label">{live?.step || "Reading pages"}</span>
+        <span className="rp-pct">{text}</span>
+      </div>
+      <div className="rp-track"><div className="rp-fill" style={{ width: `${total ? Math.max(pct, 3) : 3}%` }} /></div>
     </div>
   );
 }
@@ -361,7 +380,7 @@ export default function PaperImportPage() {
         </div>
         <div className="row">
           <button type="button" className="secondary" disabled={!hasFiles || data.status === "extracting"} onClick={extract}>
-            {data.status === "extracting" ? "Reading pages…" : "Read pages"}
+            {data.status === "extracting" ? "Reading pages…" : data.status === "failed" ? "Try again" : "Read pages"}
           </button>
           <button type="button" disabled={data.blocker_count > 0} onClick={() => publish(false)}
                   title={data.blocker_count ? `${data.blocker_count} thing(s) left before publishing` : "Publish this paper"}>
@@ -371,6 +390,7 @@ export default function PaperImportPage() {
       </div>
 
       <ErrorNote error={error} />
+      {data.status === "extracting" ? <ReadingStatus live={data.live} /> : null}
       {confirmRegrade && (
         <div className="note error" role="alert">
           <p>{confirmRegrade}</p>
