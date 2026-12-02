@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import PageViewer from "../components/papers/PageViewer.jsx";
 import QuestionForm from "../components/papers/QuestionForm.jsx";
-import { ErrorNote, Loading } from "../components/ui.jsx";
+import { ErrorNote, Fold, Loading } from "../components/ui.jsx";
 import { useApi } from "../hooks/useApi.js";
 import { api } from "../services/api.js";
 import { useStudent } from "../state/student.jsx";
@@ -120,7 +120,7 @@ function KeyTab({ imp, onChange, setError }) {
             ? <span className="pill correct">Approved{imp.key_approved_by ? ` by ${imp.key_approved_by}` : ""}</span>
             : <button type="button" onClick={approve}>Approve whole key</button>}
         </div>
-        <p className="faint">The key decides every grade, so it is approved as a whole, against the scan, even when the reading looks confident. Edit single answers on the Questions tab.</p>
+        <p className="faint">Check against the scan, then approve the whole key. Edit single answers on the Questions tab.</p>
         <ErrorNote error={key.error} />
         {key.data && (
           <table className="pi-table">
@@ -276,9 +276,11 @@ function ResponsesUpload({ aid }) {
     }
   }
   return (
-    <section className="panel" style={{ marginTop: 16 }}>
+    <section className="panel accent-sky" style={{ marginTop: 16 }}>
       <h2>Upload a student's answers</h2>
-      <p className="faint">CSV with columns <code>question_id,answer</code> and, if you have them, <code>time_spent_seconds</code>, <code>status</code>, <code>visits</code>, <code>first_seen_order</code>. Questions not in the file count as not visited.</p>
+      <Fold title="CSV format">
+        <p className="faint">Columns <code>question_id,answer</code> and, if you have them, <code>time_spent_seconds</code>, <code>status</code>, <code>visits</code>, <code>first_seen_order</code>. Questions not in the file count as not visited.</p>
+      </Fold>
       <form className="form-grid" onSubmit={submit}>
         <label>Student
           <select required value={sid} onChange={(e) => setSid(e.target.value)}>
@@ -387,7 +389,13 @@ export default function PaperImportPage() {
         </details>
       )}
 
-      <Uploads imp={data} onChange={imp.reload} setError={setError} />
+      <Fold panel className="accent-amber" title="Scans" open={!hasFiles || data.status === "draft"}
+        summary={KINDS.map(({ kind, label }) => {
+          const docs = data.documents.filter((d) => d.kind === kind);
+          return `${label}: ${docs.length ? `${docs.reduce((n, d) => n + d.page_count, 0)} page(s)` : "none"}`;
+        }).join(", ")}>
+        <Uploads imp={data} onChange={imp.reload} setError={setError} />
+      </Fold>
 
       <div className="tabs" style={{ margin: "18px 0 12px" }}>
         <button type="button" aria-pressed={tab === "questions"} onClick={() => setTab("questions")}>Questions</button>

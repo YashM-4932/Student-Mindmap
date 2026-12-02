@@ -1,9 +1,10 @@
-/* Student Mindmap — exam-paper palette: cool paper, ink, graph lines, teal ticks, red pen. */
+/* Student Mindmap — "rainbow cards": soft lavender page, violet controls, each section its own accent colour.
+   Right / wrong / attention colours stay as they were so marks read the same everywhere. */
 :root {
-  --paper: #f6f8fb;
+  --paper: #f6f4ff;
   --surface: #ffffff;
-  --grid: #dce3ee;
-  --grid-strong: #c4cfdf;
+  --grid: #e4e0f5;
+  --grid-strong: #cbc4ea;
   --ink: #1e2a44;
   --ink-soft: #55617a;
   --ink-faint: #8a94a6;
@@ -13,12 +14,12 @@
   --wrong-soft: #fbe9e7;
   --attention: #e0a21b;
   --attention-soft: #fdf3dc;
-  --focus: #2f4b8a;
+  --focus: #7c3aed;
   --math: #2f4b8a;
   --physics: #7a4fa8;
   --chemistry: #b07a1e;
-  --radius-panel: 6px;
-  --radius-control: 4px;
+  --radius-panel: 10px;
+  --radius-control: 6px;
   font-family: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.5;
@@ -177,7 +178,116 @@ label.field span.faint { font-weight: 400; }
 .step-body { display: grid; gap: 10px; }
 .result-list { margin: 0; padding-left: 18px; }
 
+/* ---------------------------------------------------------------- collapsible (Fold) */
+.fold > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap;
+  position: relative; padding-left: 20px;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before {
+  content: ""; position: absolute; left: 2px; top: 0.45em; width: 7px; height: 7px;
+  border-right: 2px solid var(--ink-faint); border-bottom: 2px solid var(--ink-faint);
+  transform: rotate(-45deg); transition: transform 0.15s;
+}
+.fold[open] > summary::before { transform: rotate(45deg); top: 0.3em; }
+.fold > summary:hover .fold-title { color: var(--focus); }
+.fold-title { font-weight: 700; }
+.panel.fold > summary .fold-title { font-size: 1.2rem; }
+.fold-sum { color: var(--ink-soft); font-size: 0.9rem; }
+.fold-body { margin-top: 12px; }
+.fold-row { padding: 10px 0; border-bottom: 1px solid var(--grid); }
+.fold-row:last-child { border-bottom: 0; }
+.fold-row > summary .fold-sum { flex: 1 1 260px; }
+.grid-2 > .panel { margin-top: 0; }
+.fold-group { margin-top: 14px; border-top: 1px solid var(--grid); }
+.fold-group > .fold-body { display: block; padding-left: 0; }
+.fold-group > .fold-body > .fold-row { padding-left: 20px; }
+.fold-row .fold-body { margin-top: 6px; padding-left: 20px; display: grid; gap: 4px; }
+.fold.panel, .fold.panel + .panel { margin-top: 16px; }
+.lead-list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.kv { display: flex; gap: 24px; flex-wrap: wrap; color: var(--ink-soft); }
+.kv b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.topbar nav .nav-sep { width: 1px; background: var(--grid-strong); margin: 4px 8px; }
+
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
 .tabs button { background: var(--surface); color: var(--ink-soft); border-color: var(--grid-strong); font-weight: 400; }
 .tabs button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 700; }
 .scroll-x { overflow-x: auto; }
+
+/* ================================================================ colour theme ("rainbow cards")
+   Every panel has an accent: violet by default, or set one with .accent-teal / -violet / -amber / -rose / -sky. */
+.panel, .accent-violet { --accent: #8b5cf6; --accent-ink: #5b21b6; --accent-soft: #ede9fe; --accent-wash: #f7f5ff; }
+.accent-teal { --accent: #14b8a6; --accent-ink: #0f766e; --accent-soft: #ccfbf1; --accent-wash: #f0fdfa; }
+.accent-amber { --accent: #f59e0b; --accent-ink: #b45309; --accent-soft: #fef3c7; --accent-wash: #fffbeb; }
+.accent-rose { --accent: #f43f5e; --accent-ink: #be123c; --accent-soft: #ffe4e6; --accent-wash: #fff1f2; }
+.accent-sky { --accent: #0ea5e9; --accent-ink: #0369a1; --accent-soft: #e0f2fe; --accent-wash: #f0f9ff; }
+
+body {
+  background:
+    radial-gradient(1200px 500px at 0% -10%, #ede9fe 0%, transparent 60%),
+    radial-gradient(900px 420px at 100% 0%, #ccfbf1 0%, transparent 55%),
+    var(--paper);
+  background-attachment: fixed;
+}
+
+/* header: white bar with a colour strip */
+.topbar { position: sticky; top: 0; z-index: 20; border-bottom: 0; box-shadow: 0 2px 10px rgba(91, 33, 182, 0.06); }
+.topbar::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 4px;
+  background: linear-gradient(90deg, #14b8a6, #8b5cf6, #f59e0b, #f43f5e, #0ea5e9);
+}
+.brand { color: #5b21b6; }
+.brand span { color: #14b8a6; }
+.topbar nav a:hover { color: #5b21b6; background: #f5f3ff; }
+.topbar nav a.active { color: #5b21b6; background: #ede9fe; box-shadow: inset 0 -2px 0 #8b5cf6; }
+.content { padding-top: 34px; }
+.page-head h1 { color: #4c1d95; }
+.page-head h1::after {
+  content: ""; display: block; width: 56px; height: 4px; border-radius: 2px; margin-top: 8px;
+  background: linear-gradient(90deg, #8b5cf6, #14b8a6);
+}
+
+/* controls */
+button, .button { background: linear-gradient(135deg, #7c3aed, #6d28d9); border-color: #6d28d9; }
+button:hover:not(:disabled), .button:hover { filter: brightness(1.08); }
+button.secondary, .button.secondary { background: #fff; color: #5b21b6; border-color: #cbc4ea; }
+button.secondary:hover:not(:disabled), .button.secondary:hover { background: #f5f3ff; filter: none; }
+.tabs button { color: var(--ink-soft); }
+.tabs button[aria-pressed="true"] { background: #7c3aed; border-color: #7c3aed; }
+input:focus, select:focus, textarea:focus { border-color: #8b5cf6; outline: 2px solid #ede9fe; }
+th { color: var(--accent-ink, var(--ink-soft)); }
+thead th { background: var(--accent-wash, transparent); }
+tbody tr:hover { background: var(--accent-wash, #f9fbfd); }
+
+/* sections */
+.panel {
+  border-top: 4px solid var(--accent);
+  background: linear-gradient(180deg, var(--accent-wash) 0, var(--surface) 110px);
+  box-shadow: 0 1px 2px rgba(76, 29, 149, 0.04), 0 4px 14px rgba(76, 29, 149, 0.05);
+}
+.panel h2, .fold.panel > summary .fold-title { color: var(--accent-ink); }
+.fold > summary::before { border-color: var(--accent, #8b5cf6); }
+.fold-row > summary:hover .fold-title { color: var(--accent-ink, #5b21b6); }
+
+/* dashboard / report hero */
+.score-hero { --accent: #14b8a6; --accent-ink: #0f766e; --accent-soft: #ccfbf1; --accent-wash: #f0fdfa;
+  background: linear-gradient(120deg, #fff 45%, #ccfbf1 100%); }
+.score-big { color: #0f766e; }
+.grid-2 > .panel:nth-child(1):not([class*="accent-"]) { --accent: #f59e0b; --accent-ink: #b45309; --accent-soft: #fef3c7; --accent-wash: #fffbeb; }
+.grid-2 > .panel:nth-child(2):not([class*="accent-"]) { --accent: #f43f5e; --accent-ink: #be123c; --accent-soft: #ffe4e6; --accent-wash: #fff1f2; }
+
+/* upload steps: one colour per step */
+.step-num { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
+.step.done .step-num { background: var(--accent); border-color: var(--accent); color: #fff; }
+.stack > .step:nth-child(4n + 1) { --accent: #14b8a6; --accent-ink: #0f766e; --accent-soft: #ccfbf1; --accent-wash: #f0fdfa; }
+.stack > .step:nth-child(4n + 2) { --accent: #8b5cf6; --accent-ink: #5b21b6; --accent-soft: #ede9fe; --accent-wash: #f7f5ff; }
+.stack > .step:nth-child(4n + 3) { --accent: #f59e0b; --accent-ink: #b45309; --accent-soft: #fef3c7; --accent-wash: #fffbeb; }
+.stack > .step:nth-child(4n + 4) { --accent: #f43f5e; --accent-ink: #be123c; --accent-soft: #ffe4e6; --accent-wash: #fff1f2; }
+
+/* notes */
+.note { border-radius: var(--radius-panel); }
+.note.ok { border-left: 4px solid var(--correct); }
+.note.attention { border-left: 4px solid var(--attention); }
+.note.error { border-left: 4px solid var(--wrong); }
+.chip { border-color: #cbc4ea; background: #f5f3ff; color: #5b21b6; border-radius: 999px; padding: 0 8px; }
+.timeline { border-radius: var(--radius-panel); }

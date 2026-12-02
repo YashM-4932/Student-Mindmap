@@ -49,9 +49,13 @@ function Shell() {
         <NavLink to="/" className="brand">Student <span>Mindmap</span></NavLink>
         <nav aria-label="Main">
           {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? "active" : "")}>
-              {n.label}
-            </NavLink>
+            <span key={n.to} style={{ display: "contents" }}>
+              {/* Student pages first, then the teacher tools. */}
+              {n.to === "/papers" ? <span className="nav-sep" aria-hidden="true" /> : null}
+              <NavLink to={n.to} end={n.end} className={({ isActive }) => (isActive ? "active" : "")}>
+                {n.label}
+              </NavLink>
+            </span>
           ))}
         </nav>
         <StudentSwitch />

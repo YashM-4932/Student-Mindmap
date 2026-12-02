@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ErrorNote } from "../components/ui.jsx";
+import { ErrorNote, Fold } from "../components/ui.jsx";
 import { useApi } from "../hooks/useApi.js";
 import { api, getToken, setToken } from "../services/api.js";
 import { useStudent } from "../state/student.jsx";
@@ -145,7 +145,7 @@ export default function UploadPage() {
       <div className="page-head">
         <div>
           <h1>Upload a test</h1>
-          <p>Add the test results, then the photos of your rough work, then run the analysis.</p>
+          <p>Results, then rough-work photos, then analyse.</p>
         </div>
       </div>
       <ErrorNote error={error} />
@@ -161,20 +161,25 @@ export default function UploadPage() {
               </select>
             </label>
           ) : null}
-          <form className="form-grid" onSubmit={addStudent}>
-            <label className="field">Student ID<input required pattern="[A-Za-z0-9_\-]{1,64}" value={newStudent.student_id}
-              onChange={(e) => setNewStudent({ ...newStudent, student_id: e.target.value })} placeholder="S103" /></label>
-            <label className="field">Name <span className="faint">optional</span><input value={newStudent.display_name}
-              onChange={(e) => setNewStudent({ ...newStudent, display_name: e.target.value })} /></label>
-            <div><button type="submit" className="secondary" disabled={!!busy}>{busy === "student" ? "Adding…" : "Add student"}</button></div>
-          </form>
           {student ? (
+            <div className={`note ${student.consent_ai_processing ? "ok" : "attention"}`}>
+              {student.consent_ai_processing
+                ? `AI analysis is on for ${student.display_name || student.student_id} (consent from ${student.consent_given_by}).`
+                : `AI analysis is off for ${student.display_name || student.student_id}: results and photos stay on this server and are analysed by rules only.`}
+            </div>
+          ) : null}
+          <Fold title="Add a new student" open={!students.length}>
+            <form className="form-grid" onSubmit={addStudent}>
+              <label className="field">Student ID<input required pattern="[A-Za-z0-9_\-]{1,64}" value={newStudent.student_id}
+                onChange={(e) => setNewStudent({ ...newStudent, student_id: e.target.value })} placeholder="S103" /></label>
+              <label className="field">Name <span className="faint">optional</span><input value={newStudent.display_name}
+                onChange={(e) => setNewStudent({ ...newStudent, display_name: e.target.value })} /></label>
+              <div><button type="submit" className="secondary" disabled={!!busy}>{busy === "student" ? "Adding…" : "Add student"}</button></div>
+            </form>
+          </Fold>
+          {student ? (
+            <Fold title="Change AI consent" open={!student.consent_given_by}>
             <form className="stack" onSubmit={saveConsent} aria-label="AI analysis consent">
-              <div className={`note ${student.consent_ai_processing ? "ok" : "attention"}`}>
-                {student.consent_ai_processing
-                  ? `AI analysis is on for ${student.display_name || student.student_id} (consent from ${student.consent_given_by}).`
-                  : `AI analysis is off for ${student.display_name || student.student_id}: results and photos stay on this server and are analysed by rules only.`}
-              </div>
               <div className="form-grid">
                 <label className="field">Consent given by
                   <input required value={consent.given_by} placeholder="self, or parent: name"
@@ -188,6 +193,7 @@ export default function UploadPage() {
                 <div><button type="submit" className="secondary" disabled={!!busy}>{busy === "consent" ? "Saving…" : "Save consent"}</button></div>
               </div>
             </form>
+            </Fold>
           ) : null}
         </Step>
 
@@ -226,7 +232,7 @@ export default function UploadPage() {
         </Step>
 
         <Step n={3} title="Rough work photos" done={!!imageResult?.stored?.length}>
-          <p className="muted">Name each photo after its question, like <code>Q14.jpg</code> or <code>Q14_p2.jpg</code> for a second page, or use the file names listed in the results file.</p>
+          <p className="muted">Name each photo after its question, like <code>Q14.jpg</code> (<code>Q14_p2.jpg</code> for a second page).</p>
           <form className="stack" onSubmit={uploadImages}>
             <div className="form-grid">
               <label className="field">For test
@@ -264,10 +270,10 @@ export default function UploadPage() {
         </Step>
 
         {deleted ? <div className="note ok">Deleted {deleted} and all of their data.</div> : null}
+        <Fold panel className="accent-sky" title="Settings" summary="access token, delete a student">
         {student ? (
-          <details className="panel">
-            <summary><strong>Delete this student's data</strong></summary>
-            <form className="stack" style={{ marginTop: 10 }} onSubmit={removeStudent}>
+          <Fold title="Delete this student's data">
+            <form className="stack" onSubmit={removeStudent}>
               <p className="muted">
                 Permanently deletes {student.display_name || student.student_id}, every test, photo, report and plan.
                 This cannot be undone. Type <strong>{student.student_id}</strong> to confirm.
@@ -279,16 +285,15 @@ export default function UploadPage() {
                 </button>
               </div>
             </form>
-          </details>
+          </Fold>
         ) : null}
-
-        <details className="panel">
-          <summary><strong>Access token</strong> <span className="faint">only needed when the server requires sign-in</span></summary>
-          <form className="row" style={{ marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); setToken(token.trim()); refresh(); }}>
+        <Fold title="Access token" summary="only needed when the server requires sign-in">
+          <form className="row" onSubmit={(e) => { e.preventDefault(); setToken(token.trim()); refresh(); }}>
             <input type="password" value={token} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste token" style={{ minWidth: 260 }} />
             <button type="submit" className="secondary">Save token</button>
           </form>
-        </details>
+        </Fold>
+        </Fold>
       </div>
     </>
   );

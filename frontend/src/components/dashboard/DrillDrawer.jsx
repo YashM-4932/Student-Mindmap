@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { DIAGNOSIS, PATTERNS, mmss, pct } from "../ui.jsx";
+import { DIAGNOSIS, Fold, PATTERNS, SUBJECT_COLORS, mmss, pct } from "../ui.jsx";
 import { getToken } from "../../services/api.js";
 import { XIcon } from "./icons.jsx";
 
-const SERIES = { correct: "#1fa9c9", incorrect: "#e8706f", blank: "#9a7ce0" };
+const SERIES = { correct: "#1d7a6c", incorrect: "#c8332b", blank: "#8a94a6" };
 const TITLES = {
   score: "Score breakdown",
   questionwise: "Question by question",
@@ -137,7 +137,7 @@ function QuestionwiseSection({ d, focus, onQuestion }) {
               const pages = d.rough_work[q.question_id] || [];
               return (
                 <tr key={q.question_id} ref={focus === q.question_id ? focusRef : null}
-                  style={focus === q.question_id ? { background: "rgba(45,212,191,.12)" } : undefined}>
+                  style={focus === q.question_id ? { background: "#e3f1ee" } : undefined}>
                   <td>{q.question_id}</td>
                   <td>
                     {q.subtopic}
@@ -185,7 +185,7 @@ function MarksLeftSection({ d, onQuestion }) {
               {sum.where_lost.map((c) => (
                 <tr key={c.cause}>
                   <td>{c.label}<div>{c.question_ids.map((q) => <QPill key={q} id={q} onQuestion={onQuestion} />)}</div></td>
-                  <td className="num"><b style={{ color: "#fff" }}>{c.marks}</b> marks</td>
+                  <td className="num"><b>{c.marks}</b> marks</td>
                 </tr>
               ))}
             </tbody>
@@ -197,7 +197,7 @@ function MarksLeftSection({ d, onQuestion }) {
         <h3 style={{ marginTop: 0 }}>2. What exam-taking habit hurt me?</h3>
         <p>{sum.habit_that_hurt || "Nothing stood out in this test."}</p>
         <h3>3. What should I change next time?</h3>
-        <p style={{ color: "#f5c443" }}>{sum.change_next_time || "Keep the same approach and check the question list for single mistakes."}</p>
+        <p style={{ color: "var(--ink)" }}>{sum.change_next_time || "Keep the same approach and check the question list for single mistakes."}</p>
       </div>
       <div className="pd-panel">
         <h3 style={{ marginTop: 0 }}>Recoverable marks</h3>
@@ -254,7 +254,7 @@ function TimeSection({ d, onQuestion }) {
   const curve = d.curve.intervals.map((s) => ({ ...s, label: `${s.start_minute}–${s.end_minute}`, accLabel: s.answered ? pct(s.accuracy) : "" }));
   const fl = d.first_look;
   const mv = d.subject_movement;
-  const subjColor = { Physics: "#9a7ce0", Chemistry: "#c98a2e", Mathematics: "#1fa9c9" };
+  const subjColor = SUBJECT_COLORS;
   const totalSeg = mv.segments.reduce((n, s) => n + (s.active_seconds ?? s.questions), 0) || 1;
   return (
     <>
@@ -278,13 +278,13 @@ function TimeSection({ d, onQuestion }) {
       <div style={{ height: 210 }}>
         <ResponsiveContainer>
           <BarChart data={curve} margin={{ top: 18, right: 4, left: -18, bottom: 0 }}>
-            <CartesianGrid stroke="rgba(255,255,255,.08)" vertical={false} />
-            <XAxis dataKey="label" tick={{ fill: "rgba(226,232,240,.7)", fontSize: 11 }} axisLine={false} tickLine={false} />
-            <YAxis allowDecimals={false} tick={{ fill: "rgba(226,232,240,.7)", fontSize: 11 }} axisLine={false} tickLine={false} />
-            <Tooltip content={<CurveTooltip />} cursor={{ fill: "rgba(255,255,255,.06)" }} />
-            <Bar dataKey="correct" stackId="a" fill={SERIES.correct} stroke="#0b0d26" strokeWidth={2} isAnimationActive={false} />
-            <Bar dataKey="incorrect" stackId="a" fill={SERIES.incorrect} stroke="#0b0d26" strokeWidth={2} radius={[4, 4, 0, 0]} isAnimationActive={false}>
-              <LabelList dataKey="accLabel" position="top" fill="#fff" fontSize={11} />
+            <CartesianGrid stroke="#dce3ee" vertical={false} />
+            <XAxis dataKey="label" tick={{ fill: "#55617a", fontSize: 11 }} axisLine={false} tickLine={false} />
+            <YAxis allowDecimals={false} tick={{ fill: "#55617a", fontSize: 11 }} axisLine={false} tickLine={false} />
+            <Tooltip content={<CurveTooltip />} cursor={{ fill: "rgba(30,42,68,.05)" }} />
+            <Bar dataKey="correct" stackId="a" fill={SERIES.correct} stroke="#ffffff" strokeWidth={1} isAnimationActive={false} />
+            <Bar dataKey="incorrect" stackId="a" fill={SERIES.incorrect} stroke="#ffffff" strokeWidth={1} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+              <LabelList dataKey="accLabel" position="top" fill="#1e2a44" fontSize={11} />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
@@ -311,7 +311,7 @@ function TimeSection({ d, onQuestion }) {
         </div>
       ) : <p>No question went over time without being solved.</p>}
 
-      <h3>First look</h3>
+      <Fold title="First look" summary={fl.complete ? `all opened by ${mmss(fl.completed_at_seconds)}` : `opened ${fl.viewed} of ${fl.questions}`}>
       <div className="pd-panel">
         <p>
           {fl.complete
@@ -321,8 +321,9 @@ function TimeSection({ d, onQuestion }) {
         </p>
         <p className="faint" style={{ marginTop: 4 }}>{fl.basis}</p>
       </div>
+      </Fold>
 
-      <h3>Subject movement</h3>
+      <Fold title="Subject movement" summary={`${mv.total_switches} switch${mv.total_switches === 1 ? "" : "es"}`}>
       <div className="pd-panel">
         <div className="pd-timeline" aria-hidden="true">
           {mv.segments.map((s, i) => (
@@ -340,6 +341,7 @@ function TimeSection({ d, onQuestion }) {
         </p>
         {mv.note ? <p className="faint" style={{ marginTop: 4 }}>{mv.note}</p> : null}
       </div>
+      </Fold>
     </>
   );
 }

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  AnswerSheet, DIAGNOSIS, DiagnosisPill, Empty, ErrorNote, Loading, NeedStudent, SheetLegend, fmtDate, mmss, pct,
+  AnswerSheet, DIAGNOSIS, DiagnosisPill, Empty, ErrorNote, Fold, Loading, NeedStudent, SheetLegend, fmtDate, mmss, pct,
 } from "../components/ui.jsx";
 import { useApi } from "../hooks/useApi.js";
 import { api, getToken } from "../services/api.js";
@@ -84,7 +84,7 @@ function QuestionDetail({ item, diagnosis }) {
 function Feedback({ report, onGenerate, busy }) {
   const fb = report.feedback;
   return (
-    <section className="panel">
+    <section className="panel accent-rose">
       <div className="spread">
         <h2>Feedback</h2>
         <button type="button" className={fb ? "secondary" : ""} onClick={onGenerate} disabled={busy}>
@@ -95,22 +95,24 @@ function Feedback({ report, onGenerate, busy }) {
         <p className="muted">Get a short explanation of what went wrong and what to practise, linked to your questions.</p>
       ) : (
         <>
-          <p className="faint">
-            {fb.source === "ai"
-              ? `Written by AI (${fb.model}) from your results; every number comes from the analysis.`
-              : "Generated from your results by rules (the AI model was not available)."}
-          </p>
-          <p style={{ marginTop: 8 }}>{fb.report.summary}</p>
+          <p>{fb.report.summary}</p>
+          {fb.report.next_steps.length ? (
+            <>
+              <h3 style={{ marginTop: 14 }}>What to do next</h3>
+              <ul className="lead-list">{fb.report.next_steps.map((s, i) => <li key={i}>{s}</li>)}</ul>
+            </>
+          ) : null}
+          {fb.report.findings.length ? (
+          <Fold title="Why" className="fold-group"
+            summary={`${fb.report.findings.length} findings behind these steps, each with its evidence`}>
           {fb.report.findings.map((f, i) => (
-            <div className="finding" key={i}>
-              <div className="row">
-                <span className={`pill ${DIAGNOSIS[f.type]?.tone || ""}`}>{DIAGNOSIS[f.type]?.label || f.type.replace(/_/g, " ")}</span>
-                {f.estimated_time_saved_seconds ? (
-                  <span className="pill attention">could save {mmss(f.estimated_time_saved_seconds)}</span>
-                ) : null}
-              </div>
-              <p>{f.finding}</p>
-              <p className="rec">{f.recommendation}</p>
+            <Fold key={i}
+              title={<span className={`pill ${DIAGNOSIS[f.type]?.tone || ""}`}>{DIAGNOSIS[f.type]?.label || f.type.replace(/_/g, " ")}</span>}
+              summary={<span style={{ color: "var(--ink)" }}>{f.recommendation}</span>}>
+              <p className="muted">{f.finding}</p>
+              {f.estimated_time_saved_seconds ? (
+                <p className="faint">Could save {mmss(f.estimated_time_saved_seconds)}.</p>
+              ) : null}
               {f.better_approaches?.length ? (
                 <p className="faint">
                   Faster method:{" "}
@@ -118,18 +120,18 @@ function Feedback({ report, onGenerate, busy }) {
                     + (b.approach_used ? ` instead of ${b.approach_used.replace(/_/g, " ")}` : "")).join("; ")}
                 </p>
               ) : null}
-              <div>
-                {f.question_ids.map((q) => <span className="chip" key={q}>{q}</span>)}
-                {f.insight_ids.map((id) => <span className="chip" key={id}>pattern #{id}</span>)}
-              </div>
-            </div>
+              {f.question_ids.length ? (
+                <div>{f.question_ids.map((q) => <span className="chip" key={q}>{q}</span>)}</div>
+              ) : null}
+            </Fold>
           ))}
-          {fb.report.next_steps.length ? (
-            <>
-              <h3 style={{ marginTop: 12 }}>Next steps</h3>
-              <ul className="result-list">{fb.report.next_steps.map((s, i) => <li key={i}>{s}</li>)}</ul>
-            </>
+          </Fold>
           ) : null}
+          <p className="faint" style={{ marginTop: 10 }}>
+            {fb.source === "ai"
+              ? `Written by AI (${fb.model}) from your results; every number comes from the analysis.`
+              : "Generated from your results by rules (the AI model was not available)."}
+          </p>
         </>
       )}
     </section>
@@ -180,6 +182,17 @@ export default function ReportPage() {
   const [actionError, setActionError] = useState(null);
   const [selected, setSelected] = useState(null);
   const [filter, setFilter] = useState("all");
+  // Rows lower on the page open the question panel near the answer sheet, so scroll to it.
+  const jumpPending = useRef(false);
+  useEffect(() => {
+    if (!jumpPending.current || !selected) return;
+    jumpPending.current = false;
+    document.getElementById("q-detail")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [selected]);
+  const jump = (q) => {
+    setSelected(q);
+    jumpPending.current = true;
+  };
 
   const diagnoses = useMemo(
     () => Object.fromEntries((report.data?.diagnoses || []).map((d) => [d.question_id, d])),
@@ -203,7 +216,9 @@ export default function ReportPage() {
   }
 
   const notProcessed = report.error?.status === 404 && !detail.error;
-  if (detail.loading || report.loading) return <Loading what="Loading report" />;
+  // The render right after the student is picked has no data and no error yet: treat it as loading.
+  const pending = (r) => r.loading || (!r.data && !r.error);
+  if (pending(detail) || pending(report)) return <Loading what="Loading report" />;
   if (detail.error) return <ErrorNote error={detail.error} />;
   const items = detail.data.items;
 
@@ -234,13 +249,22 @@ export default function ReportPage() {
   const counts = d.diagnoses;
   const selectedItem = items.find((it) => it.question.question_id === selected);
   const waiting = report.data.processing?.vision?.waiting;
+  const sectionRows = sections
+    .map((sec) => ({ sec, v: d.sections[sec.section_id] }))
+    .filter((r) => r.v && r.v.attempted);
+  const best = [...sectionRows].sort((a, b) => (b.v.accuracy ?? 0) - (a.v.accuracy ?? 0))[0];
+  const worstSink = d.time_sinks[0];
+  const sectionSummary = [
+    best ? `Best: ${best.sec.subject} ${best.sec.question_type === "numerical" ? "numerical" : "MCQ"} ${pct(best.v.accuracy)}` : null,
+    worstSink ? `slowest: ${worstSink.question_id} (${mmss(worstSink.time_spent_seconds)})` : null,
+  ].filter(Boolean).join(", ");
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1>{detail.data.title || aid}</h1>
-          <p>{fmtDate(detail.data.taken_at)}, analysed {fmtDate(report.data.processed_at)}</p>
+          <p>{fmtDate(detail.data.taken_at)}</p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <Link className="button" to={`/overview/${encodeURIComponent(aid)}`}>Test overview</Link>
@@ -262,8 +286,7 @@ export default function ReportPage() {
           <div className="score-lines">
             <span>{pct(s.accuracy)} accuracy</span>
             <span>{s.correct} correct, {s.incorrect} wrong</span>
-            <span>{s.unanswered} left blank, {s.not_visited} never opened</span>
-            <span>Final quarter: {pct(d.final_segment.accuracy)} vs {pct(d.final_segment.earlier_accuracy)} earlier</span>
+            <span>{s.unanswered} not answered</span>
           </div>
         </div>
         <div className="stack">
@@ -275,16 +298,26 @@ export default function ReportPage() {
       </section>
 
       {selectedItem ? (
-        <div style={{ marginTop: 16 }}>
+        <div id="q-detail" style={{ marginTop: 16, scrollMarginTop: 16 }}>
           <QuestionDetail item={selectedItem} diagnosis={diagnoses[selected]} />
         </div>
       ) : (
         <p className="faint" style={{ marginTop: 8 }}>Select a bubble to see that question's evidence.</p>
       )}
 
+      <div style={{ marginTop: 16 }}>
+        <Feedback report={report.data} busy={busy === "feedback"}
+          onGenerate={() => run("feedback", () => api.generateFeedback(current, aid, Boolean(report.data?.feedback)))} />
+      </div>
+
+      <Fold panel className="accent-sky" title="Sections and time" summary={sectionSummary}>
+      <p className="muted">
+        {s.unanswered} left blank, {s.not_visited} never opened.
+        Final quarter of the paper: {pct(d.final_segment.accuracy)} accuracy vs {pct(d.final_segment.earlier_accuracy)} earlier.
+      </p>
       <div className="grid-2">
-        <section className="panel scroll-x">
-          <h2>By section</h2>
+        <section className="scroll-x">
+          <h3 style={{ marginBottom: 6 }}>By section</h3>
           <table>
             <thead><tr><th>Section</th><th>Marks</th><th>Accuracy</th><th>Time</th></tr></thead>
             <tbody>
@@ -302,15 +335,15 @@ export default function ReportPage() {
             </tbody>
           </table>
         </section>
-        <section className="panel scroll-x">
-          <h2>Biggest time sinks</h2>
+        <section className="scroll-x">
+          <h3 style={{ marginBottom: 6 }}>Biggest time sinks</h3>
           {d.time_sinks.length ? (
             <table>
               <thead><tr><th>Question</th><th>Time</th><th>Over by</th><th>Result</th></tr></thead>
               <tbody>
                 {d.time_sinks.slice(0, 6).map((t) => (
                   <tr key={t.question_id}>
-                    <td><button type="button" className="secondary" style={{ padding: "1px 8px" }} onClick={() => setSelected(t.question_id)}>{t.question_id}</button> <span className="faint">{t.topic.split("/").pop()}</span></td>
+                    <td><button type="button" className="secondary" style={{ padding: "1px 8px" }} onClick={() => jump(t.question_id)}>{t.question_id}</button> <span className="faint">{t.topic.split("/").pop()}</span></td>
                     <td className="num">{mmss(t.time_spent_seconds)}</td>
                     <td className="num">{mmss(t.excess_seconds)}</td>
                     <td>{t.outcome}</td>
@@ -323,15 +356,11 @@ export default function ReportPage() {
           )}
         </section>
       </div>
+      </Fold>
 
-      <div style={{ marginTop: 16 }}>
-        <Feedback report={report.data} busy={busy === "feedback"}
-          onGenerate={() => run("feedback", () => api.generateFeedback(current, aid, Boolean(report.data?.feedback)))} />
-      </div>
-
-      <section className="panel" style={{ marginTop: 16 }}>
+      <Fold panel className="accent-amber" title="Every question" summary={`${items.length} questions with answer, time and label`}>
         <div className="spread">
-          <h2>Every question</h2>
+          <span />
           <div className="tabs" role="group" aria-label="Filter questions">
             <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All ({items.length})</button>
             {Object.entries(counts).map(([k, n]) => (
@@ -349,7 +378,7 @@ export default function ReportPage() {
                 const q = it.question;
                 const dg = diagnoses[q.question_id];
                 return (
-                  <tr key={q.question_id} onClick={() => setSelected(q.question_id)} style={{ cursor: "pointer" }}>
+                  <tr key={q.question_id} onClick={() => jump(q.question_id)} style={{ cursor: "pointer" }}>
                     <td>{q.question_id}</td>
                     <td>{q.subtopic}<div className="faint">{q.subject}, {q.difficulty}</div></td>
                     <td className="num">{it.attempt.student_answer ?? "–"} <span className="faint">/ {q.correct_answer}</span></td>
@@ -362,7 +391,7 @@ export default function ReportPage() {
             </tbody>
           </table>
         </div>
-      </section>
+      </Fold>
     </>
   );
 }

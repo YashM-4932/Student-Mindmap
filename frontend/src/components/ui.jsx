@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-export const SUBJECT_COLORS = { Mathematics: "#2f4b8a", Physics: "#7a4fa8", Chemistry: "#b07a1e" };
+export const SUBJECT_COLORS = { Mathematics: "#0284c7", Physics: "#7c3aed", Chemistry: "#d97706" };
 
 export const DIAGNOSIS = {
   correct_efficient: { label: "Correct", tone: "correct" },
@@ -9,7 +9,8 @@ export const DIAGNOSIS = {
   computational_slip: { label: "Calculation slip", tone: "wrong" },
   submission_error: { label: "Submitted the wrong answer", tone: "wrong" },
   approach_thrashing: { label: "Kept restarting", tone: "attention" },
-  risky_guess: { label: "Risky guess", tone: "wrong" },
+  // Amber, not red: a risky guess can also be a lucky correct answer.
+  risky_guess: { label: "Risky guess", tone: "attention" },
   insufficient_evidence: { label: "Wrong, cause unclear", tone: "wrong" },
   skipped: { label: "Left blank", tone: "" },
   // feedback-only finding types
@@ -76,6 +77,22 @@ export function NeedStudent() {
     <Empty title="Pick a student first" action={<Link className="button" to="/upload">Add a student</Link>}>
       Choose a student in the top bar, or add one and upload their first test.
     </Empty>
+  );
+}
+
+/**
+ * Collapsible block: the title and a one-line summary stay visible, details open on click.
+ * panel: render as a full panel (section level); otherwise a compact row inside a panel.
+ */
+export function Fold({ title, summary, open = false, panel = false, className = "", children }) {
+  return (
+    <details className={`fold${panel ? " panel" : " fold-row"} ${className}`} open={open || undefined}>
+      <summary>
+        <span className="fold-title">{title}</span>
+        {summary ? <span className="fold-sum">{summary}</span> : null}
+      </summary>
+      <div className="fold-body">{children}</div>
+    </details>
   );
 }
 

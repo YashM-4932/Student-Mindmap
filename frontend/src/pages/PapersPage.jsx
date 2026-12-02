@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Empty, ErrorNote, Loading, fmtDate } from "../components/ui.jsx";
+import { Empty, ErrorNote, Fold, Loading, fmtDate } from "../components/ui.jsx";
 import { useApi } from "../hooks/useApi.js";
 import { api } from "../services/api.js";
 import DeletePaperDialog from "../components/papers/DeletePaperDialog.jsx";
@@ -41,11 +41,12 @@ export default function PapersPage() {
       <div className="page-head">
         <div>
           <h1>Papers</h1>
-          <p className="muted">Upload a scanned question paper and answer key, check what was read, then publish.</p>
+          <p className="muted">Upload scans, check what was read, then publish.</p>
         </div>
       </div>
 
-      <form className="panel form-grid" onSubmit={create}>
+      <Fold panel className="accent-teal" title="New paper" summary="JEE Main format: 20 MCQ + 5 numerical per subject" open={!!list.data && !list.data.length}>
+      <form className="form-grid" onSubmit={create}>
         <label>
           Paper id
           <input required pattern="[A-Za-z0-9_\-]{1,64}" placeholder="MOCK_03" value={form.assessment_id}
@@ -56,35 +57,34 @@ export default function PapersPage() {
           <input placeholder="Full mock test 3" value={form.title}
                  onChange={(e) => setForm({ ...form, title: e.target.value })} />
         </label>
-        <div className="faint">Format: JEE Main (per subject 20 MCQ + 5 numerical).</div>
-        <button className="button" disabled={busy}>{busy ? "Creating…" : "New paper"}</button>
+        <div><button className="button" disabled={busy}>{busy ? "Creating…" : "Create paper"}</button></div>
       </form>
+      </Fold>
       <ErrorNote error={error}>Could not create the paper.</ErrorNote>
 
       <ErrorNote error={list.error}>Could not load papers.</ErrorNote>
       {list.loading && <Loading what="Loading papers" />}
       {list.data && !list.data.length && (
-        <Empty title="No papers yet">Create one above, then upload its scans.</Empty>
+        <div style={{ marginTop: 16 }}><Empty title="No papers yet">Create one above, then upload its scans.</Empty></div>
       )}
       {list.data && list.data.length > 0 && (
         <div className="panel scroll-x" style={{ marginTop: 16 }}>
           <table className="pi-table">
             <thead>
-              <tr><th>Paper</th><th>Status</th><th className="num">Questions</th><th className="num">Approved</th>
-                <th className="num">Need attention</th><th>Key</th><th>Created</th>
-                <th><span className="sr-only">Actions</span></th></tr>
+              <tr><th>Paper</th><th>Status</th><th>Progress</th><th><span className="sr-only">Actions</span></th></tr>
             </thead>
             <tbody>
               {list.data.map((p) => (
                 <tr key={p.id}>
-                  <td><Link to={`/papers/${p.id}`}>{p.assessment_id}</Link> <span className="faint">{p.title}</span></td>
+                  <td><Link to={`/papers/${p.id}`}>{p.assessment_id}</Link> <span className="faint">{p.title}</span>
+                    <div className="faint">Created {fmtDate(p.created_at)}</div></td>
                   <td><span className={`pill ${p.status === "published" ? "correct" : p.status === "failed" ? "wrong" : "attention"}`}>
                     {STATUS[p.status] || p.status}</span></td>
-                  <td className="num">{p.questions}</td>
-                  <td className="num">{p.approved}</td>
-                  <td className="num">{p.needs_attention}</td>
-                  <td>{p.key_approved ? "Approved" : "Not approved"}</td>
-                  <td>{fmtDate(p.created_at)}</td>
+                  <td className="muted">
+                    {p.questions ? `${p.approved} / ${p.questions} approved` : "No questions yet"}
+                    {p.needs_attention ? <>, <span style={{ color: "var(--wrong)" }}>{p.needs_attention} need attention</span></> : null}
+                    {p.questions ? `, key ${p.key_approved ? "approved" : "not approved"}` : ""}
+                  </td>
                   <td className="pi-row-actions">
                     <button type="button" className="secondary" onClick={() => setToDelete(p)}
                             disabled={p.status === "extracting"} aria-label={`Delete ${p.assessment_id}`}>Delete</button>

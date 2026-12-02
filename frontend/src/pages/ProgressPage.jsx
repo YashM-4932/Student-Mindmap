@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import {
   Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import { DIAGNOSIS, Empty, ErrorNote, Loading, NeedStudent, PATTERNS, SUBJECT_COLORS, fmtDate } from "../components/ui.jsx";
+import { DIAGNOSIS, Empty, ErrorNote, Fold, Loading, NeedStudent, PATTERNS, SUBJECT_COLORS, fmtDate } from "../components/ui.jsx";
 import { useApi } from "../hooks/useApi.js";
 import { api } from "../services/api.js";
 import { useStudent } from "../state/student.jsx";
@@ -36,6 +36,10 @@ export default function ProgressPage() {
   const diagKeys = Object.keys(DIAG_COLORS).filter((k) => rows.some((r) => r.diagnoses[k]));
   const diagData = rows.map((r) => ({ name: r.assessment_id, ...r.diagnoses }));
   const insights = profile.data?.insights || [];
+  const lastRow = rows[rows.length - 1];
+  const subjectSummary = subjects
+    .map((s) => `${s} ${lastRow.subjects[s]?.accuracy == null ? "–" : `${Math.round(100 * lastRow.subjects[s].accuracy)}%`}`)
+    .join(", ") + " on the latest test";
 
   return (
     <>
@@ -46,8 +50,7 @@ export default function ProgressPage() {
         </div>
       </div>
       <ErrorNote error={progress.error || profile.error} />
-      <div className="grid-2" style={{ marginTop: 0 }}>
-        <section className="panel">
+      <section className="panel accent-teal">
           <h2>Marks and accuracy</h2>
           <div style={{ height: 240 }}>
             <ResponsiveContainer>
@@ -58,14 +61,13 @@ export default function ProgressPage() {
                 <YAxis yAxisId="a" orientation="right" domain={[0, 100]} unit="%" tick={{ fontSize: 12 }} width={44} />
                 <Tooltip />
                 <Legend />
-                <Line yAxisId="m" dataKey="marks" name="Marks" stroke="#1e2a44" strokeWidth={2} isAnimationActive={false} />
-                <Line yAxisId="a" dataKey="accuracy" name="Accuracy %" stroke="#1d7a6c" strokeDasharray="4 3" isAnimationActive={false} />
+                <Line yAxisId="m" dataKey="marks" name="Marks" stroke="#7c3aed" strokeWidth={2} isAnimationActive={false} />
+                <Line yAxisId="a" dataKey="accuracy" name="Accuracy %" stroke="#14b8a6" strokeDasharray="4 3" isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
-        </section>
-        <section className="panel">
-          <h2>Accuracy by subject</h2>
+      </section>
+      <Fold panel className="accent-violet" title="Accuracy by subject" summary={subjectSummary}>
           <div style={{ height: 240 }}>
             <ResponsiveContainer>
               <LineChart data={subjectData}>
@@ -80,10 +82,8 @@ export default function ProgressPage() {
               </LineChart>
             </ResponsiveContainer>
           </div>
-        </section>
-      </div>
-      <section className="panel" style={{ marginTop: 16 }}>
-        <h2>What happened to each question</h2>
+      </Fold>
+      <Fold panel className="accent-amber" title="What happened to each question" summary="correct, slow, wrong and blank, test by test">
         <div style={{ height: 280 }}>
           <ResponsiveContainer>
             <BarChart data={diagData}>
@@ -98,26 +98,28 @@ export default function ProgressPage() {
             </BarChart>
           </ResponsiveContainer>
         </div>
-      </section>
-      <section className="panel scroll-x" style={{ marginTop: 16 }}>
+      </Fold>
+      <section className="panel accent-rose" style={{ marginTop: 16 }}>
         <h2>Patterns</h2>
         {insights.length ? (
-          <table>
-            <thead><tr><th>Pattern</th><th>Where</th><th>Status</th><th>Tests</th><th>First seen</th><th>Last seen</th><th>Evidence</th></tr></thead>
-            <tbody>
-              {insights.map((i) => (
-                <tr key={i.id}>
-                  <td>{PATTERNS[i.pattern_id] || i.pattern_id}<div className="faint">{i.summary}</div></td>
-                  <td>{i.scope === "global" ? "Whole paper" : i.scope.split("/").pop()}</td>
-                  <td><span className={`pill ${i.status === "open" ? "wrong" : i.status === "resolved" || i.status === "improving" ? "correct" : ""}`}>{i.status === "candidate" ? "seen once" : i.status}</span></td>
-                  <td className="num">{i.frequency}</td>
-                  <td>{fmtDate(i.first_seen_at)}</td>
-                  <td>{fmtDate(i.last_seen_at)}</td>
-                  <td>{i.evidence_refs.slice(0, 4).map((r) => <span className="chip" key={`${r.assessment_id}-${r.question_id}`}>{r.assessment_id} {r.question_id}</span>)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          insights.map((i) => (
+            <Fold key={i.id}
+              title={PATTERNS[i.pattern_id] || i.pattern_id}
+              summary={
+                <>
+                  <span className={`pill ${i.status === "open" ? "wrong" : i.status === "resolved" || i.status === "improving" ? "correct" : ""}`}>{i.status === "candidate" ? "seen once" : i.status}</span>{" "}
+                  {i.frequency} test{i.frequency === 1 ? "" : "s"}
+                </>
+              }>
+              <p className="muted">{i.summary}</p>
+              <p className="faint">
+                {i.scope === "global" ? "Whole paper" : (i.scope_label ?? i.scope).split("/").pop()}, first seen {fmtDate(i.first_seen_at)}, last seen {fmtDate(i.last_seen_at)}
+              </p>
+              {i.evidence_refs.length ? (
+                <div>{i.evidence_refs.slice(0, 4).map((r) => <span className="chip" key={`${r.assessment_id}-${r.question_id}`}>{r.assessment_id} {r.question_id}</span>)}</div>
+              ) : null}
+            </Fold>
+          ))
         ) : (
           <p className="muted">No patterns yet.</p>
         )}

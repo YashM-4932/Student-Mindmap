@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Empty, ErrorNote, Loading, NeedStudent, SUBJECT_COLORS, fmtDate, mmss, pct } from "../components/ui.jsx";
+import { Empty, ErrorNote, Fold, Loading, NeedStudent, SUBJECT_COLORS, fmtDate, mmss, pct } from "../components/ui.jsx";
 import { useApi } from "../hooks/useApi.js";
 import { api } from "../services/api.js";
 import { useStudent } from "../state/student.jsx";
@@ -27,7 +27,7 @@ function Timeline({ plan }) {
           <strong>Review</strong><span>{plan.review_minutes} min</span>
         </div>
       </div>
-      <p className="faint" style={{ marginTop: 6 }}>Left to right is the order to work in. Boxes add up to {total} minutes.</p>
+      <p className="faint" style={{ marginTop: 6 }}>Work left to right, {total} minutes in all.</p>
     </div>
   );
 }
@@ -36,7 +36,7 @@ function PlanView({ s }) {
   const { plan, predicted, explanation } = s;
   const whyFor = Object.fromEntries((explanation.rules || []).map((r) => [r.rule_id, r.why]));
   return (
-    <section className="panel stack">
+    <section className="panel stack accent-teal">
       <div className="spread">
         <h2>{s.exam_label || "Plan for the next test"}</h2>
         <span className="faint">Made {fmtDate(s.created_at)} from {s.based_on_sittings} test{s.based_on_sittings === 1 ? "" : "s"}</span>
@@ -45,66 +45,40 @@ function PlanView({ s }) {
         <div className="note attention">Based on only {s.based_on_sittings} test{s.based_on_sittings === 1 ? "" : "s"}: treat this plan as a starting point.</div>
       ) : null}
       <p>{explanation.overview}</p>
-      {plan.usual_start && plan.usual_start !== plan.section_order[0] ? (
-        <p className="faint">You usually start with {plan.usual_start}; this plan starts with {plan.section_order[0]}.</p>
-      ) : null}
       <Timeline plan={plan} />
-      <div className="grid-3">
-        <div>
-          <h3>Expected marks</h3>
-          <p className="score-big" style={{ fontSize: "2rem", marginTop: 4 }}>{predicted.marks}</p>
-          <p className="faint">likely {predicted.low} to {predicted.high}, about {predicted.questions_attempted} questions answered</p>
-        </div>
-        <div>
-          <h3>Your time caps</h3>
-          <table>
-            <tbody>
-              {Object.entries(plan.time_caps_seconds).map(([d, sec]) => (
-                <tr key={d}><td>{d}</td><td className="num">{mmss(sec)}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div>
-          <h3>Subjects</h3>
-          <table>
-            <tbody>
-              {plan.section_order.map((subj) => (
-                <tr key={subj}><td>{subj}</td><td className="num">{pct(plan.subjects[subj].mastery)} mastery</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <div className="kv">
+        <span>Expected marks <b>{predicted.marks}</b> <span className="faint">(likely {predicted.low} to {predicted.high})</span></span>
+        <span>Time caps{" "}
+          {Object.entries(plan.time_caps_seconds).map(([d, sec], n) => (
+            <span key={d}>{n ? ", " : ""}{d} <b>{mmss(sec)}</b></span>
+          ))}
+        </span>
       </div>
       <div>
         <h3>Rules</h3>
-        {plan.rules.map((r) => (
-          <div className="finding" key={r.id}>
-            <strong>{r.rule}</strong>
-            {whyFor[r.id] && whyFor[r.id] !== r.rule ? <p className="muted">{whyFor[r.id]}</p> : null}
-            {r.id === "mcq_guessing" ? (
-              <p className="faint">
-                Expected marks for a blind guess: {r.numbers.expected_marks_random_guess}; after ruling out one option:{" "}
-                {r.numbers.after_eliminating_one}
-                {r.numbers.your_fast_answer_accuracy != null
-                  ? `; your quick answers are right ${pct(r.numbers.your_fast_answer_accuracy)} of the time`
-                  : ""}.
-              </p>
-            ) : null}
-            {r.topics ? <p className="faint">Topics: {r.topics.map((t) => t.split("/").pop()).join(", ")}</p> : null}
-          </div>
-        ))}
+        {plan.rules.map((r) => {
+          const why = whyFor[r.id] && whyFor[r.id] !== r.rule ? whyFor[r.id] : null;
+          const guess = r.id === "mcq_guessing" && r.numbers;
+          if (!why && !guess && !r.topics) {
+            return <div className="fold-row" key={r.id} style={{ paddingLeft: 20 }}><strong>{r.rule}</strong></div>;
+          }
+          return (
+            <Fold key={r.id} title={r.rule}>
+              {why ? <p className="muted">{why}</p> : null}
+              {guess ? (
+                <p className="faint">
+                  Expected marks for a blind guess: {r.numbers.expected_marks_random_guess}; after ruling out one option:{" "}
+                  {r.numbers.after_eliminating_one}
+                  {r.numbers.your_fast_answer_accuracy != null
+                    ? `; your quick answers are right ${pct(r.numbers.your_fast_answer_accuracy)} of the time`
+                    : ""}.
+                </p>
+              ) : null}
+              {r.topics ? <p className="faint">Topics: {r.topics.map((t) => t.split("/").pop()).join(", ")}</p> : null}
+            </Fold>
+          );
+        })}
       </div>
-      {plan.question_picks ? (
-        <div>
-          <h3>Question picks for {plan.question_picks.assessment_id}</h3>
-          <p className="faint">{plan.question_picks.rule}</p>
-          <p style={{ marginTop: 6 }}><strong>First pass ({plan.question_picks.first_pass.length}):</strong>{" "}
-            {plan.question_picks.first_pass.join(", ") || "none"}</p>
-          <p style={{ marginTop: 6 }}><strong>Second pass ({plan.question_picks.second_pass.length}):</strong>{" "}
-            {plan.question_picks.second_pass.join(", ") || "none"}</p>
-        </div>
-      ) : null}
       {plan.warnings.length ? (
         <div>
           <h3>Watch out for</h3>
@@ -113,8 +87,26 @@ function PlanView({ s }) {
           ))}
         </div>
       ) : null}
-      {explanation.closing ? <p className="muted">{explanation.closing}</p> : null}
-      <p className="faint">{s.source === "ai" ? "Explained by AI; every number above was computed from your results." : "Explanation generated from rules (the AI model was not available)."}</p>
+      {plan.question_picks ? (
+        <Fold title={`Question picks for ${plan.question_picks.assessment_id}`}
+          summary={`${plan.question_picks.first_pass.length} first pass, ${plan.question_picks.second_pass.length} second pass`}>
+          <p className="faint">{plan.question_picks.rule}</p>
+          <p><strong>First pass:</strong> {plan.question_picks.first_pass.join(", ") || "none"}</p>
+          <p><strong>Second pass:</strong> {plan.question_picks.second_pass.join(", ") || "none"}</p>
+        </Fold>
+      ) : null}
+      <Fold title="How this plan was worked out" summary="subject mastery, order and sources">
+        {plan.usual_start && plan.usual_start !== plan.section_order[0] ? (
+          <p className="muted">You usually start with {plan.usual_start}; this plan starts with {plan.section_order[0]}.</p>
+        ) : null}
+        <p className="muted">
+          Subject mastery:{" "}
+          {plan.section_order.map((subj) => `${subj} ${pct(plan.subjects[subj].mastery)}`).join(", ")}.
+          About {predicted.questions_attempted} questions answered.
+        </p>
+        {explanation.closing ? <p className="muted">{explanation.closing}</p> : null}
+        <p className="faint">{s.source === "ai" ? "Explained by AI; every number above was computed from your results." : "Explanation generated from rules (the AI model was not available)."}</p>
+      </Fold>
     </section>
   );
 }
@@ -183,7 +175,7 @@ export default function StrategyPage() {
       <div className="page-head">
         <div>
           <h1>Plan the next test</h1>
-          <p>A section order, time boxes and rules worked out from your past tests.</p>
+          <p>Built from your past tests.</p>
         </div>
         <form className="row" onSubmit={make}>
           <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Test name (optional)" aria-label="Test name" />
@@ -205,10 +197,10 @@ export default function StrategyPage() {
       ) : null}
       {latest ? <PlanView s={latest} /> : null}
       {evaluated.length ? (
-        <section className="panel" style={{ marginTop: 16 }}>
-          <h2>How earlier plans went</h2>
+        <Fold panel className="accent-sky" title="How earlier plans went"
+          summary={`${evaluated.length} plan${evaluated.length === 1 ? "" : "s"} checked against the test that followed`}>
           {evaluated.map((s) => <Evaluation key={s.id} s={s} />)}
-        </section>
+        </Fold>
       ) : null}
     </>
   );
