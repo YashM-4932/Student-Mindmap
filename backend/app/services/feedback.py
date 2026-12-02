@@ -258,7 +258,7 @@ TEMPLATES = {
                             "Learn the shortcut methods for {topics} so these take less time."),
     "approach_thrashing": ("Several restarts or revisits before a wrong or blank result.",
                            "Commit to one method; if it stalls, mark the question and move on."),
-    "risky_guess": ("Fast wrong answers with no visible work.",
+    "risky_guess": ("Fast answers with no visible work, wrong or right by luck.",
                     "With negative marking, only answer when you can eliminate options or have worked it out."),
 }
 

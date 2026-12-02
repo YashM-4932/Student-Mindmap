@@ -233,7 +233,7 @@ SUMMARIES = {
     "method_inefficiency": "Correct but slow, non-optimal methods in {scope}.",
     "computational_slips": "Repeated arithmetic/algebra slips in {scope}.",
     "submission_errors": "Right work, wrong submitted answer (or a correct answer changed).",
-    "risky_guessing": "Fast wrong answers with no visible work.",
+    "risky_guessing": "Fast answers with no visible work (wrong, or right by luck).",
 }
 
 
