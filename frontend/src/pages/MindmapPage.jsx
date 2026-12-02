@@ -114,7 +114,7 @@ export default function MindmapPage() {
                   <Fold title="More detail">
                     <table>
                       <tbody>
-                        <tr><th>Change</th><td className="num">{skill.trend == null ? "–" : `${skill.trend >= 0 ? "+" : ""}${(skill.trend * 100).toFixed(1)} points last test`}</td></tr>
+                        <tr><th>Change</th><td className="num">{skill.trend == null ? "–" : `${skill.trend >= 0 ? "+" : ""}${(skill.trend * 100).toFixed(1)} points over last 3 tests`}</td></tr>
                         <tr><th>Speed</th><td className="num">{skill.avg_time_ratio == null ? "–" : `${skill.avg_time_ratio.toFixed(2)}x the benchmark time`}</td></tr>
                         <tr><th>Concept gaps</th><td className="num">{skill.conceptual_errors}</td></tr>
                         <tr><th>Calculation slips</th><td className="num">{skill.computational_errors}</td></tr>
