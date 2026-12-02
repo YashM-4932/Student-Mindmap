@@ -20,6 +20,7 @@ from app.schemas.api import IngestOut
 from app.schemas.blueprints import BLUEPRINTS
 from app.schemas.paper_import import (
     BulkIn,
+    DeletionOut,
     DocumentOut,
     DraftOut,
     DraftPatchIn,
@@ -35,7 +36,7 @@ from app.schemas.paper_import import (
 )
 from app.services import paper_extraction, paper_import as pi, responses
 from app.services.paper_pages import UnsupportedDocument
-from app.storage import Storage, delete_quietly, get_storage
+from app.storage import Storage, delete_prefix_quietly, delete_quietly, get_storage
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["paper-import"])
@@ -97,14 +98,27 @@ def get_import(import_id: int, db: Session = Depends(get_db)) -> ImportOut:
     return _full(_imp(db, import_id))
 
 
-@router.delete(BASE + "/{import_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.get(BASE + "/{import_id}/deletion", response_model=DeletionOut)
+def deletion_preview(import_id: int, db: Session = Depends(get_db),
+                     storage: Storage = Depends(get_storage)) -> DeletionOut:
+    """What DELETE would remove, for the confirm dialog."""
+    return DeletionOut.of(pi.deletion_plan(db, storage, _imp(db, import_id)))
+
+
+@router.delete(BASE + "/{import_id}", status_code=status.HTTP_204_NO_CONTENT,
+               responses={409: {"description": "Pages are still being read"}})
 def delete_import(import_id: int, db: Session = Depends(get_db), storage: Storage = Depends(get_storage)):
-    """Deletes an import and its files. A published paper itself is not touched."""
+    """Deletes an import and its stored scans and page images, freeing their disk space.
+
+    Students' results are kept: a published paper that anyone has sat stays, with its sittings,
+    so no memory needs rebuilding. A published paper nobody has sat that came only from this
+    import is deleted too."""
     imp = _imp(db, import_id)
-    uris = [u for d in imp.documents for u in [d.uri] + [p.image_uri for p in d.pages]]
-    db.delete(imp)
+    prefix = pi.storage_prefix(imp)
+    plan = pi.delete_import(db, storage, imp)
     db.commit()
-    delete_quietly(storage, uris)
+    delete_quietly(storage, plan.uris)
+    delete_prefix_quietly(storage, prefix)
 
 
 # ----------------------------------------------------------------------------- documents

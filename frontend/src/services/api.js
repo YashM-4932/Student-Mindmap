@@ -112,6 +112,7 @@ export const api = {
   paperImports: () => request("/paper-imports"),
   paperImport: (id) => request(imp(id)),
   createPaperImport: (body) => request("/paper-imports", { method: "POST", json: body }),
+  paperDeletion: (id) => request(`${imp(id)}/deletion`),
   deletePaperImport: (id) => request(imp(id), { method: "DELETE" }),
   uploadPaperDocuments: (id, form) => request(`${imp(id)}/documents`, { method: "POST", form }),
   deletePaperDocument: (id, docId) => request(`${imp(id)}/documents/${enc(docId)}`, { method: "DELETE" }),

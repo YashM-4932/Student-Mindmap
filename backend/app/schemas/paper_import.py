@@ -158,6 +158,24 @@ class KeyRowOut(BaseModel):
     page_id: Optional[int]
 
 
+class DeletionOut(BaseModel):
+    """What deleting a paper import removes (see ``paper_import.DeletionPlan``)."""
+
+    assessment_id: str
+    files: int
+    bytes: int
+    published: bool
+    sittings: int
+    students: int
+    removes_paper: bool
+
+    @classmethod
+    def of(cls, plan) -> "DeletionOut":
+        return cls(assessment_id=plan.assessment_id, files=len(plan.uris), bytes=plan.bytes,
+                   published=plan.published, sittings=plan.sittings, students=plan.students,
+                   removes_paper=plan.removes_paper)
+
+
 class PublishOut(BaseModel):
     assessment_id: str
     created: bool

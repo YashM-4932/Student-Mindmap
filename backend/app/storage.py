@@ -14,6 +14,7 @@ import contextlib
 import logging
 import os
 import re
+import shutil
 import tempfile
 from functools import lru_cache
 from pathlib import Path
@@ -110,6 +111,18 @@ class LocalStorage:
         path = self._path_for_uri(uri)
         return path if path.is_file() else None
 
+    def delete_prefix(self, key: str) -> None:
+        """Removes the folder ``key`` and everything under it (leftovers the DB no longer lists)."""
+        path = self._path_for_key(key)
+        if path == self.root:
+            raise ValueError("refusing to delete the storage root")
+        try:
+            shutil.rmtree(path)
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            raise StorageError(f"could not delete {key}/: {exc}") from exc
+
 
 def delete_quietly(storage: Storage, uris: Iterable[Optional[str]]) -> None:
     """Best-effort cleanup after a DB commit. Orphaned files are harmless; missing ones are not."""
@@ -120,6 +133,17 @@ def delete_quietly(storage: Storage, uris: Iterable[Optional[str]]) -> None:
             storage.delete(uri)
         except (StorageError, ValueError) as exc:
             log.warning("could not delete %s: %s", uri, exc)
+
+
+def delete_prefix_quietly(storage: Storage, key: str) -> None:
+    """Best-effort removal of a whole folder, for backends that support it."""
+    remove = getattr(storage, "delete_prefix", None)
+    if remove is None:
+        return
+    try:
+        remove(key)
+    except (StorageError, ValueError) as exc:
+        log.warning("could not delete %s/: %s", key, exc)
 
 
 @lru_cache

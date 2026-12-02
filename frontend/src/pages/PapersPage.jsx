@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Empty, ErrorNote, Loading, fmtDate } from "../components/ui.jsx";
 import { useApi } from "../hooks/useApi.js";
 import { api } from "../services/api.js";
+import DeletePaperDialog from "../components/papers/DeletePaperDialog.jsx";
 import "../components/papers/papers.css";
 
 const STATUS = {
@@ -19,6 +20,7 @@ export default function PapersPage() {
   const [form, setForm] = useState({ assessment_id: "", title: "" });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [toDelete, setToDelete] = useState(null);
 
   async function create(e) {
     e.preventDefault();
@@ -69,7 +71,8 @@ export default function PapersPage() {
           <table className="pi-table">
             <thead>
               <tr><th>Paper</th><th>Status</th><th className="num">Questions</th><th className="num">Approved</th>
-                <th className="num">Need attention</th><th>Key</th><th>Created</th></tr>
+                <th className="num">Need attention</th><th>Key</th><th>Created</th>
+                <th><span className="sr-only">Actions</span></th></tr>
             </thead>
             <tbody>
               {list.data.map((p) => (
@@ -82,11 +85,19 @@ export default function PapersPage() {
                   <td className="num">{p.needs_attention}</td>
                   <td>{p.key_approved ? "Approved" : "Not approved"}</td>
                   <td>{fmtDate(p.created_at)}</td>
+                  <td className="pi-row-actions">
+                    <button type="button" className="secondary" onClick={() => setToDelete(p)}
+                            disabled={p.status === "extracting"} aria-label={`Delete ${p.assessment_id}`}>Delete</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      )}
+      {toDelete && (
+        <DeletePaperDialog paper={toDelete} onClose={() => setToDelete(null)}
+                           onDeleted={() => { setToDelete(null); list.reload(); }} />
       )}
     </div>
   );

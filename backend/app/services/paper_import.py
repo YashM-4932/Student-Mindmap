@@ -151,6 +151,71 @@ def delete_document(db: Session, storage: Storage, imp: m.PaperImport, document_
     return uris
 
 
+# ---------------------------------------------------------------------------------- deletion
+
+
+@dataclass
+class DeletionPlan:
+    """What deleting an import removes. Students' results are never removed here: a paper that
+    anyone has sat stays published (its questions back their attempts); only the scans go."""
+
+    uris: List[str]
+    bytes: int
+    assessment_id: str
+    published: bool  # the paper exists in the paper tables
+    sittings: int  # results recorded against the paper
+    students: int
+    removes_paper: bool  # nobody has sat it and it came only from this import, so it goes too
+
+
+def storage_prefix(imp: m.PaperImport) -> str:
+    return f"papers/{imp.id}"
+
+
+def _file_size(storage: Storage, uri: str) -> int:
+    try:
+        path = storage.local_path(uri)
+        return path.stat().st_size if path else 0
+    except (OSError, ValueError):
+        return 0
+
+
+def deletion_plan(db: Session, storage: Storage, imp: m.PaperImport) -> DeletionPlan:
+    uris = [u for d in imp.documents for u in [d.uri] + [p.image_uri for p in d.pages]]
+    paper = db.get(m.Assessment, imp.assessment_id)
+    sittings = students = 0
+    removes = False
+    if paper is not None:
+        sittings, students = db.execute(
+            select(func.count(), func.count(func.distinct(m.Sitting.student_id)))
+            .where(m.Sitting.assessment_id == paper.id)
+        ).one()
+        events = db.scalar(select(func.count()).select_from(m.ExamEvent)
+                           .where(m.ExamEvent.assessment_id == paper.id))
+        other_imports = db.scalar(select(func.count()).select_from(m.PaperImport).where(
+            m.PaperImport.assessment_id == paper.id, m.PaperImport.id != imp.id))
+        q_ids = [q.id for q in paper.questions]
+        metas = grading.metas_for(db, q_ids)
+        from_this_import = bool(q_ids) and all(
+            metas.get(i) is not None and metas[i].import_id == imp.id for i in q_ids)
+        removes = not sittings and not events and not other_imports and from_this_import
+    return DeletionPlan(uris, sum(_file_size(storage, u) for u in uris), imp.assessment_id,
+                        paper is not None, sittings, students, removes)
+
+
+def delete_import(db: Session, storage: Storage, imp: m.PaperImport) -> DeletionPlan:
+    """Deletes the import rows (and the published paper when ``removes_paper``). The caller
+    commits, then deletes ``plan.uris`` and the import's storage folder."""
+    if imp.status == m.ImportStatus.EXTRACTING:
+        raise crud.Conflict("pages are still being read; delete the paper when that finishes")
+    plan = deletion_plan(db, storage, imp)
+    db.delete(imp)
+    if plan.removes_paper:
+        db.delete(db.get(m.Assessment, plan.assessment_id))
+    db.flush()
+    return plan
+
+
 # --------------------------------------------------------------------------------- extraction
 
 
