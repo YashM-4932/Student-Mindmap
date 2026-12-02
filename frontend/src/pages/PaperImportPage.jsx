@@ -111,7 +111,8 @@ function KeyTab({ imp, onChange, setError }) {
             </button>
           ))}
         </div>
-        <PageViewer importId={imp.id} pageId={shown} label="Answer key scan" />
+        <PageViewer importId={imp.id} pageId={shown} label="Answer key scan"
+          pageNo={keyPages.findIndex((p) => p.id === shown) + 1 || undefined} pageCount={keyPages.length} />
       </div>
       <div className="panel">
         <div className="spread">
@@ -206,6 +207,7 @@ function QuestionsTab({ imp, onChange, setError }) {
   const shown = prov[pageIdx] || prov[0];
   const diagrams = (draft?.field_meta.diagrams?.provenance || []).filter((b) => b.page_id === shown?.page_id);
   const boxes = shown ? [{ bbox: shown.bbox }, ...diagrams.map((b) => ({ bbox: b.bbox, kind: "diagram" }))] : [];
+  const paperPages = imp.documents.filter((d) => d.kind === "question_paper").flatMap((d) => d.pages);
 
   return (
     <div>
@@ -244,7 +246,8 @@ function QuestionsTab({ imp, onChange, setError }) {
                 ))}
               </div>
             )}
-            <PageViewer importId={imp.id} pageId={shown?.page_id} boxes={boxes} label="Question paper scan" />
+            <PageViewer importId={imp.id} pageId={shown?.page_id} boxes={boxes} label="Question paper scan"
+              pageNo={paperPages.findIndex((p) => p.id === shown?.page_id) + 1 || undefined} pageCount={paperPages.length} />
           </div>
           <div className="panel">
             <QuestionForm draft={draft} taxonomy={taxonomy.data} busy={busy} onSave={save} />

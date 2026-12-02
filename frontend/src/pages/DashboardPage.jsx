@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { HeroGrid, TOOLTIP } from "../components/HeroCards.jsx";
 import {
   AnswerSheet, Empty, ErrorNote, Fold, Loading, MasteryBar, NeedStudent, PATTERNS, fmtDate, pct,
 } from "../components/ui.jsx";
@@ -79,12 +80,9 @@ export default function DashboardPage() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>{name}</h1>
-          <p>{processed.length} analysed test{processed.length === 1 ? "" : "s"}</p>
-        </div>
-        <Link className="button" to="/strategy">Plan the next test</Link>
+      <div className="hero-head">
+        <h1 className="gradient-text">brillianse.ai: an interactive universe of learning tracks, mentoring, and evolution.</h1>
+        <p className="muted">Unlock a connected realm of learning, progress, and future-ready intelligence.</p>
       </div>
       <ErrorNote error={progress.error || profile.error || sittings.error} />
       {loading ? <Loading /> : null}
@@ -102,6 +100,17 @@ export default function DashboardPage() {
 
       {processed.length ? (
         <>
+          <HeroGrid sid={current} progress={processed} topics={topics} skills={profile.data?.skills || []} />
+          <div className="page-head section-head">
+            <div>
+              <h2>{name}</h2>
+              <p>{processed.length} analysed test{processed.length === 1 ? "" : "s"}</p>
+            </div>
+            <div className="row">
+              <Link className="button secondary" to="/upload">Upload a test</Link>
+              <Link className="button" to="/strategy">Plan the next test</Link>
+            </div>
+          </div>
           {unprocessed.length ? (
             <div className="note attention" style={{ marginBottom: 16 }}>
               {unprocessed.length} test{unprocessed.length === 1 ? " is" : "s are"} not analysed yet:{" "}
@@ -152,11 +161,11 @@ export default function DashboardPage() {
             <div style={{ height: 200 }}>
               <ResponsiveContainer>
                 <LineChart data={processed.map((p) => ({ name: p.assessment_id, marks: p.score.marks }))}>
-                  <CartesianGrid stroke="#dce3ee" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis domain={[0, 300]} tick={{ fontSize: 12 }} width={36} />
-                  <Tooltip />
-                  <Line dataKey="marks" stroke="#7c3aed" strokeWidth={3} dot={{ r: 5, fill: "#7c3aed" }} isAnimationActive={false} />
+                  <CartesianGrid stroke="var(--grid)" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 12, fill: "var(--ink-soft)" }} />
+                  <YAxis domain={[0, 300]} tick={{ fontSize: 12, fill: "var(--ink-soft)" }} width={36} />
+                  <Tooltip contentStyle={TOOLTIP} />
+                  <Line dataKey="marks" stroke="var(--blue)" strokeWidth={2} dot={{ r: 4, fill: "var(--blue)" }} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

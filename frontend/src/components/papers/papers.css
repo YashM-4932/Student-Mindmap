@@ -1,7 +1,7 @@
-/* Paper import screens. Light theme, scoped under .papers. */
+/* Paper import screens. Dark theme, scoped under .papers. */
 .papers .pi-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
 .papers .pi-table th, .papers .pi-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
-.papers .pi-table tr.low td { background: #fff6e0; }
+.papers .pi-table tr.low td { background: var(--attention-soft); }
 
 .papers .pi-uploads { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
 .papers .pi-drop { display: grid; gap: 8px; align-content: start; }
@@ -9,27 +9,31 @@
 .papers .pi-pages { display: flex; flex-wrap: wrap; gap: 4px; }
 .papers .pi-pagechip { min-width: 24px; text-align: center; font-size: 0.75rem; border-radius: 3px; padding: 1px 4px;
   border: 1px solid var(--grid-strong); background: var(--surface); }
-.papers .pi-pagechip.done { background: #e4f2ef; border-color: #1d7a6c; }
-.papers .pi-pagechip.warn { background: #fff1cc; border-color: #e0a21b; }
-.papers .pi-pagechip.rejected { background: #fde3e1; border-color: #c8332b; color: #8c1d17; }
-.papers .pi-warn { color: #8c5a00; font-size: 0.85rem; margin: 0; }
+.papers .pi-pagechip.done { background: var(--correct-soft); border-color: var(--correct); }
+.papers .pi-pagechip.warn { background: var(--attention-soft); border-color: var(--attention); }
+.papers .pi-pagechip.rejected { background: var(--wrong-soft); border-color: var(--wrong); color: #ffb4ae; }
+.papers .pi-warn { color: var(--attention); font-size: 0.85rem; margin: 0; }
 
 .papers .pi-strip { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 .papers .pi-q { min-width: 30px; padding: 3px 6px; font-size: 0.8rem; font-weight: 400; color: var(--ink);
   background: var(--surface); border: 1px solid var(--grid-strong); }
-.papers .pi-q.approved { background: #e4f2ef; border-color: #1d7a6c; }
-.papers .pi-q.review { background: #fff1cc; border-color: #e0a21b; }
-.papers .pi-q.blocked { background: #fde3e1; border-color: #c8332b; }
+.papers .pi-q.approved { background: var(--correct-soft); border-color: var(--correct); }
+.papers .pi-q.review { background: var(--attention-soft); border-color: var(--attention); }
+.papers .pi-q.blocked { background: var(--wrong-soft); border-color: var(--wrong); }
 .papers .pi-q.selected { outline: 2px solid var(--ink); outline-offset: 1px; }
 .papers .pi-tools { margin-bottom: 12px; }
 
 .papers .pi-split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .papers .pi-split { grid-template-columns: 1fr; } }
-.papers .pi-page { margin: 8px 0 0; position: sticky; top: 8px; }
+.papers .pi-page { margin: 8px 0 0; position: sticky; top: 88px; }
+/* The scan scrolls in its own box under a reading-progress bar; 88px clears the sticky top bar. */
+.papers .pi-page-scroll { max-height: calc(100vh - 140px); overflow-y: auto; border: 1px solid var(--grid); border-radius: var(--radius-control); }
+.papers .pi-page-scroll .pi-page-frame { border: 0; }
+@media (max-width: 900px) { .papers .pi-page { position: static; } .papers .pi-page-scroll { max-height: 75vh; } }
 .papers .pi-page-frame { position: relative; border: 1px solid var(--grid); background: #fff; }
 .papers .pi-page-frame img { display: block; width: 100%; height: auto; }
 .papers .pi-page-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.papers .pi-box { fill: rgba(47, 75, 138, 0.08); stroke: #2f4b8a; stroke-width: 0.003; }
+.papers .pi-box { fill: rgba(59, 130, 246, 0.1); stroke: #2563eb; stroke-width: 0.003; }
 .papers .pi-box.diagram { fill: rgba(176, 122, 30, 0.1); stroke: #b07a1e; stroke-dasharray: 0.01 0.006; }
 .papers .empty-page { padding: 40px; border: 1px dashed var(--grid-strong); }
 
@@ -39,18 +43,18 @@
 .papers .pi-options { display: grid; gap: 6px; border: 1px solid var(--grid); border-radius: var(--radius-control); padding: 8px 10px; }
 .papers .pi-options label { grid-template-columns: 20px 1fr; align-items: center; }
 .papers .pi-issues { margin: 0; padding-left: 18px; font-size: 0.9rem; }
-.papers .pi-issues .blocker { color: #8c1d17; }
-.papers .pi-issues .warning { color: #8c5a00; }
+.papers .pi-issues .blocker { color: #ff8a7a; }
+.papers .pi-issues .warning { color: var(--attention); }
 .papers .pi-badge { font-size: 0.72rem; font-weight: 400; padding: 0 5px; border-radius: 3px; margin-left: 6px;
   border: 1px solid var(--grid-strong); color: var(--ink-soft); }
-.papers .pi-badge.teacher, .papers .pi-badge.printed, .papers .pi-badge.bank { border-color: #1d7a6c; color: #1d7a6c; }
-.papers .pi-badge.low { background: #fff1cc; border-color: #e0a21b; color: #8c5a00; }
+.papers .pi-badge.teacher, .papers .pi-badge.printed, .papers .pi-badge.bank { border-color: var(--correct); color: var(--correct); }
+.papers .pi-badge.low { background: var(--attention-soft); border-color: var(--attention); color: var(--attention); }
 .papers .pi-badge { justify-self: start; }
 .papers .pi-uploads > .panel { margin-top: 0; }
 
 /* Delete-paper confirm dialog */
-.pi-confirm { max-width: 480px; width: calc(100% - 32px); border: 1px solid var(--grid-strong); border-radius: 10px; padding: 20px; }
-.pi-confirm::backdrop { background: rgba(30, 42, 68, 0.55); }
+.pi-confirm { background: var(--surface); color: var(--ink); max-width: 480px; width: calc(100% - 32px); border: 1px solid var(--grid-strong); border-radius: 10px; padding: 20px; }
+.pi-confirm::backdrop { background: rgba(0, 0, 0, 0.65); }
 .pi-confirm h2 { margin: 0 0 8px; font-size: 1.15rem; }
 .pi-confirm p { margin: 0 0 10px; }
 .pi-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }

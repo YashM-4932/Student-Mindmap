@@ -78,10 +78,10 @@ export default function MindmapPage() {
         </nav>
         <div className="legend">
           <span>Ring around each bubble:</span>
-          <span><span className="bubble" style={{ background: "#c8332b", borderColor: "#c8332b" }} />Below 45%</span>
-          <span><span className="bubble" style={{ background: "#e0a21b", borderColor: "#e0a21b" }} />45–65%</span>
-          <span><span className="bubble" style={{ background: "#1d7a6c", borderColor: "#1d7a6c" }} />65% and above</span>
-          <span><span className="bubble" style={{ background: "#c9d1de", borderColor: "#c9d1de" }} />No answers yet</span>
+          <span><span className="bubble" style={{ background: "#ff5a52", borderColor: "#ff5a52" }} />Below 45%</span>
+          <span><span className="bubble" style={{ background: "#f5b83d", borderColor: "#f5b83d" }} />45–65%</span>
+          <span><span className="bubble" style={{ background: "#2fd08a", borderColor: "#2fd08a" }} />65% and above</span>
+          <span><span className="bubble" style={{ background: "#3a4150", borderColor: "#3a4150" }} />No answers yet</span>
         </div>
       </div>
 

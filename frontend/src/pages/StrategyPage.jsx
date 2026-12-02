@@ -17,7 +17,7 @@ function Timeline({ plan }) {
     <div>
       <div className="timeline" role="img" aria-label="Time plan by section">
         {plan.sections.map((s) => (
-          <div key={s.section_id} style={{ width: `${(100 * s.minutes) / total}%`, background: SUBJECT_COLORS[s.subject] || "#55617a" }}
+          <div key={s.section_id} style={{ width: `${(100 * s.minutes) / total}%`, background: SUBJECT_COLORS[s.subject] || "#6f7889" }}
             title={`${s.subject} ${s.question_type}: ${s.minutes} min for ${s.questions} questions`}>
             <strong>{s.subject.slice(0, 4)} {s.question_type === "numerical" ? "num." : "MCQ"}</strong>
             <span>{s.minutes} min</span>

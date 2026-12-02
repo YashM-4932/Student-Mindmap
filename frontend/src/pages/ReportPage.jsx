@@ -29,7 +29,7 @@ function RoughWorkImage({ url, alt }) {
   }, [url]);
   if (failed) return <p className="faint">The rough-work image could not be loaded.</p>;
   if (!src) return <Loading what="Loading rough work" />;
-  return <img src={src} alt={alt} style={{ maxWidth: "100%", border: "1px solid #dce3ee", borderRadius: 4 }} />;
+  return <img src={src} alt={alt} style={{ maxWidth: "100%", border: "1px solid #323a4b", borderRadius: 4 }} />;
 }
 
 function QuestionDetail({ item, diagnosis }) {

@@ -8,9 +8,9 @@ import { api } from "../services/api.js";
 import { useStudent } from "../state/student.jsx";
 
 const DIAG_COLORS = {
-  correct_efficient: "#1d7a6c", method_inefficiency: "#7fb8ad", conceptual_gap: "#c8332b",
-  computational_slip: "#e06a5f", submission_error: "#9e2a23", approach_thrashing: "#e0a21b",
-  risky_guess: "#f0c66b", insufficient_evidence: "#d9a6a1", skipped: "#c4cfdf",
+  correct_efficient: "#2fd08a", method_inefficiency: "#1f8a5e", conceptual_gap: "#ff5a52",
+  computational_slip: "#ff8a7a", submission_error: "#b4231c", approach_thrashing: "#f5b83d",
+  risky_guess: "#ffd77a", insufficient_evidence: "#8f5a56", skipped: "#3a4356",
 };
 
 export default function ProgressPage() {
@@ -55,14 +55,14 @@ export default function ProgressPage() {
           <div style={{ height: 240 }}>
             <ResponsiveContainer>
               <LineChart data={scoreData}>
-                <CartesianGrid stroke="#dce3ee" vertical={false} />
+                <CartesianGrid stroke="#232937" vertical={false} />
                 <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                 <YAxis yAxisId="m" domain={[0, 300]} tick={{ fontSize: 12 }} width={36} />
                 <YAxis yAxisId="a" orientation="right" domain={[0, 100]} unit="%" tick={{ fontSize: 12 }} width={44} />
                 <Tooltip />
                 <Legend />
-                <Line yAxisId="m" dataKey="marks" name="Marks" stroke="#7c3aed" strokeWidth={2} isAnimationActive={false} />
-                <Line yAxisId="a" dataKey="accuracy" name="Accuracy %" stroke="#14b8a6" strokeDasharray="4 3" isAnimationActive={false} />
+                <Line yAxisId="m" dataKey="marks" name="Marks" stroke="#3b82f6" strokeWidth={2} isAnimationActive={false} />
+                <Line yAxisId="a" dataKey="accuracy" name="Accuracy %" stroke="#2fd08a" strokeDasharray="4 3" isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -71,7 +71,7 @@ export default function ProgressPage() {
           <div style={{ height: 240 }}>
             <ResponsiveContainer>
               <LineChart data={subjectData}>
-                <CartesianGrid stroke="#dce3ee" vertical={false} />
+                <CartesianGrid stroke="#232937" vertical={false} />
                 <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                 <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 12 }} width={44} />
                 <Tooltip />
@@ -87,7 +87,7 @@ export default function ProgressPage() {
         <div style={{ height: 280 }}>
           <ResponsiveContainer>
             <BarChart data={diagData}>
-              <CartesianGrid stroke="#dce3ee" vertical={false} />
+              <CartesianGrid stroke="#232937" vertical={false} />
               <XAxis dataKey="name" tick={{ fontSize: 12 }} />
               <YAxis tick={{ fontSize: 12 }} width={36} />
               <Tooltip />

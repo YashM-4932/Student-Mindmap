@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-export const SUBJECT_COLORS = { Mathematics: "#0284c7", Physics: "#7c3aed", Chemistry: "#d97706" };
+export const SUBJECT_COLORS = { Mathematics: "#3b82f6", Physics: "#a78bfa", Chemistry: "#f5b83d" };
 
 export const DIAGNOSIS = {
   correct_efficient: { label: "Correct", tone: "correct" },
@@ -42,10 +42,10 @@ export const fmtDate = (iso) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "–";
 
 export function masteryColor(m) {
-  if (m === null || m === undefined) return "#c9d1de";
-  if (m < 0.45) return "#c8332b";
-  if (m < 0.65) return "#e0a21b";
-  return "#1d7a6c";
+  if (m === null || m === undefined) return "#3a4150";
+  if (m < 0.45) return "#ff5a52";
+  if (m < 0.65) return "#f5b83d";
+  return "#2fd08a";
 }
 
 export function Loading({ what = "Loading" }) {

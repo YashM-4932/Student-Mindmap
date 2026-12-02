@@ -4,7 +4,7 @@ import { DIAGNOSIS, Fold, PATTERNS, SUBJECT_COLORS, mmss, pct } from "../ui.jsx"
 import { getToken } from "../../services/api.js";
 import { XIcon } from "./icons.jsx";
 
-const SERIES = { correct: "#1d7a6c", incorrect: "#c8332b", blank: "#8a94a6" };
+const SERIES = { correct: "#2fd08a", incorrect: "#ff5a52", blank: "#6f7889" };
 const TITLES = {
   score: "Score breakdown",
   questionwise: "Question by question",
@@ -137,7 +137,7 @@ function QuestionwiseSection({ d, focus, onQuestion }) {
               const pages = d.rough_work[q.question_id] || [];
               return (
                 <tr key={q.question_id} ref={focus === q.question_id ? focusRef : null}
-                  style={focus === q.question_id ? { background: "#e3f1ee" } : undefined}>
+                  style={focus === q.question_id ? { background: "rgba(47, 208, 138, 0.12)" } : undefined}>
                   <td>{q.question_id}</td>
                   <td>
                     {q.subtopic}
@@ -278,13 +278,13 @@ function TimeSection({ d, onQuestion }) {
       <div style={{ height: 210 }}>
         <ResponsiveContainer>
           <BarChart data={curve} margin={{ top: 18, right: 4, left: -18, bottom: 0 }}>
-            <CartesianGrid stroke="#dce3ee" vertical={false} />
-            <XAxis dataKey="label" tick={{ fill: "#55617a", fontSize: 11 }} axisLine={false} tickLine={false} />
-            <YAxis allowDecimals={false} tick={{ fill: "#55617a", fontSize: 11 }} axisLine={false} tickLine={false} />
-            <Tooltip content={<CurveTooltip />} cursor={{ fill: "rgba(30,42,68,.05)" }} />
-            <Bar dataKey="correct" stackId="a" fill={SERIES.correct} stroke="#ffffff" strokeWidth={1} isAnimationActive={false} />
-            <Bar dataKey="incorrect" stackId="a" fill={SERIES.incorrect} stroke="#ffffff" strokeWidth={1} radius={[4, 4, 0, 0]} isAnimationActive={false}>
-              <LabelList dataKey="accLabel" position="top" fill="#1e2a44" fontSize={11} />
+            <CartesianGrid stroke="#232937" vertical={false} />
+            <XAxis dataKey="label" tick={{ fill: "#a3abb9", fontSize: 11 }} axisLine={false} tickLine={false} />
+            <YAxis allowDecimals={false} tick={{ fill: "#a3abb9", fontSize: 11 }} axisLine={false} tickLine={false} />
+            <Tooltip content={<CurveTooltip />} cursor={{ fill: "rgba(255,255,255,.04)" }} />
+            <Bar dataKey="correct" stackId="a" fill={SERIES.correct} stroke="#0f131b" strokeWidth={1} isAnimationActive={false} />
+            <Bar dataKey="incorrect" stackId="a" fill={SERIES.incorrect} stroke="#0f131b" strokeWidth={1} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+              <LabelList dataKey="accLabel" position="top" fill="#eef1f6" fontSize={11} />
             </Bar>
           </BarChart>
         </ResponsiveContainer>

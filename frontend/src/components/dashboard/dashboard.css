@@ -1,4 +1,4 @@
-/* Test overview: light panels and tiles matching the rest of the app, plus a drill-down drawer.
+/* Test overview: dark panels and tiles matching the rest of the app, plus a drill-down drawer.
    Colours come from the app tokens in styles.css. */
 .pd-root, .pd-drawer {
   --pd-line: var(--grid);
@@ -6,7 +6,7 @@
   --pd-ink-soft: var(--ink-soft);
   --pd-ink-faint: var(--ink-faint);
   --pd-accent: var(--correct);
-  --pd-warn: #8a5a00;
+  --pd-warn: #f5b83d;
 }
 
 /* ---------------------------------------------------------------- page */
@@ -17,7 +17,7 @@
 }
 .pd-hero-block { padding: 18px 20px; }
 .pd-hero-block + .pd-hero-block { border-left: 1px solid var(--grid); }
-.pd-hero-block:hover, .pd-tile:hover { background: #f9fbfd; }
+.pd-hero-block:hover, .pd-tile:hover { background: rgba(255, 255, 255, 0.03); }
 .pd-recover { color: var(--correct); }
 @media (max-width: 700px) {
   .pd-hero { grid-template-columns: 1fr; }
@@ -42,11 +42,11 @@
 .pd-iconbtn:hover { background: var(--paper); }
 
 /* ---------------------------------------------------------------- drawer */
-.pd-scrim { position: fixed; inset: 0; background: rgba(30, 42, 68, 0.35); z-index: 50; }
+.pd-scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 50; }
 .pd-drawer {
   position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100vw); z-index: 51; overflow-y: auto;
   background: var(--paper); border-left: 1px solid var(--grid); padding: 18px 20px 40px;
-  box-shadow: -12px 0 30px rgba(30, 42, 68, 0.15); animation: pd-slide 0.18s ease-out; color: var(--ink);
+  box-shadow: -12px 0 30px rgba(0, 0, 0, 0.5); animation: pd-slide 0.18s ease-out; color: var(--ink);
 }
 @keyframes pd-slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pd-drawer { animation: none; } }
@@ -65,7 +65,7 @@
   margin: 2px 4px 2px 0;
 }
 .pd-pill:hover { background: var(--paper); }
-.pd-pill.gold { border-color: #f0d9a2; background: var(--attention-soft); color: var(--pd-warn); }
+.pd-pill.gold { border-color: rgba(245, 184, 61, 0.45); background: var(--attention-soft); color: var(--pd-warn); }
 .pd-pill.static { cursor: default; }
 .pd-tag { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; padding: 1px 7px; border-radius: 4px; }
 .pd-tag.exact { background: var(--correct-soft); color: var(--correct); }
@@ -104,33 +104,33 @@
 .pd-timeline { display: flex; height: 18px; border-radius: 4px; overflow: hidden; gap: 2px; margin: 6px 0; }
 .pd-timeline span { display: block; height: 100%; min-width: 2px; }
 
-.pd-modal { position: fixed; inset: 0; z-index: 60; background: rgba(30, 42, 68, 0.7); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.pd-modal { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.75); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .pd-modal img { max-width: min(900px, 100%); max-height: 85vh; border-radius: 6px; background: #fff; }
 .pd-modal p { color: #fff; }
 
 /* ---------------------------------------------------------------- colour theme */
-.pd-tile { border-top: 4px solid var(--accent); background: linear-gradient(180deg, var(--accent-wash), #fff 80px); }
+.pd-tile { border-top: 2px solid var(--accent); background: linear-gradient(180deg, var(--accent-wash), var(--surface) 80px); }
 .pd-tile:hover, .pd-hero-block:hover { background: var(--accent-wash); }
 .pd-tile-label { color: var(--accent-ink); }
 .pd-tile-more { color: var(--accent-ink); }
-.pd-tiles > .pd-tile:nth-child(6n + 1) { --accent: #14b8a6; --accent-ink: #0f766e; --accent-wash: #f0fdfa; }
-.pd-tiles > .pd-tile:nth-child(6n + 2) { --accent: #0ea5e9; --accent-ink: #0369a1; --accent-wash: #f0f9ff; }
-.pd-tiles > .pd-tile:nth-child(6n + 3) { --accent: #8b5cf6; --accent-ink: #5b21b6; --accent-wash: #f7f5ff; }
-.pd-tiles > .pd-tile:nth-child(6n + 4) { --accent: #22c55e; --accent-ink: #15803d; --accent-wash: #f0fdf4; }
-.pd-tiles > .pd-tile:nth-child(6n + 5) { --accent: #f43f5e; --accent-ink: #be123c; --accent-wash: #fff1f2; }
-.pd-tiles > .pd-tile:nth-child(6n + 6) { --accent: #f59e0b; --accent-ink: #b45309; --accent-wash: #fffbeb; }
-.pd-hero { --accent: #14b8a6; --accent-ink: #0f766e; --accent-wash: #f0fdfa; }
+.pd-tiles > .pd-tile:nth-child(6n + 1) { --accent: #2dd4bf; --accent-ink: #5eead4; --accent-wash: rgba(45, 212, 191, 0.06); }
+.pd-tiles > .pd-tile:nth-child(6n + 2) { --accent: #38bdf8; --accent-ink: #7dd3fc; --accent-wash: rgba(56, 189, 248, 0.06); }
+.pd-tiles > .pd-tile:nth-child(6n + 3) { --accent: #8b5cf6; --accent-ink: #c4b5fd; --accent-wash: rgba(139, 92, 246, 0.06); }
+.pd-tiles > .pd-tile:nth-child(6n + 4) { --accent: #2fd08a; --accent-ink: #6ee7b7; --accent-wash: rgba(47, 208, 138, 0.06); }
+.pd-tiles > .pd-tile:nth-child(6n + 5) { --accent: #fb7185; --accent-ink: #fda4af; --accent-wash: rgba(251, 113, 133, 0.06); }
+.pd-tiles > .pd-tile:nth-child(6n + 6) { --accent: #f5b83d; --accent-ink: #fcd34d; --accent-wash: rgba(245, 184, 61, 0.06); }
+.pd-hero { --accent: #2dd4bf; --accent-ink: #5eead4; --accent-wash: rgba(45, 212, 191, 0.06); }
 .pd-hero-block { background: transparent; }
-.pd-hero-block + .pd-hero-block { background: linear-gradient(120deg, #fff 30%, #ede9fe); --accent-ink: #5b21b6; --accent-wash: #f7f5ff; }
+.pd-hero-block + .pd-hero-block { background: linear-gradient(120deg, transparent 30%, rgba(59, 130, 246, 0.12)); --accent-ink: #93b4ff; --accent-wash: rgba(59, 130, 246, 0.06); }
 .pd-hero-block .pd-tile-label, .pd-hero-block .pd-tile-more { color: var(--accent-ink); }
-.pd-recover { color: #6d28d9; }
+.pd-recover { color: #c4b5fd; }
 
-.pd-drawer { background: linear-gradient(180deg, #f7f5ff 0, var(--paper) 160px); border-left: 0; }
+.pd-drawer { background: linear-gradient(180deg, #111827 0, var(--paper) 160px); border-left: 1px solid var(--grid-strong); }
 .pd-drawer::before {
   content: ""; position: absolute; top: 0; left: 0; bottom: 0; width: 4px;
-  background: linear-gradient(180deg, #14b8a6, #8b5cf6, #f59e0b, #f43f5e, #0ea5e9);
+  background: linear-gradient(180deg, #22c55e, #2dd4bf, #3b82f6);
 }
-.pd-drawer h2 { color: #4c1d95; }
-.pd-drawer h3 { color: #5b21b6; }
-.pd-panel { border-top: 3px solid #c4b5fd; }
-.pd-pill { border-color: #cbc4ea; color: #5b21b6; }
+.pd-drawer h2 { color: var(--ink); }
+.pd-drawer h3 { color: #93b4ff; }
+.pd-panel { border-top: 2px solid #3b82f6; }
+.pd-pill { border-color: var(--grid-strong); color: var(--ink); }

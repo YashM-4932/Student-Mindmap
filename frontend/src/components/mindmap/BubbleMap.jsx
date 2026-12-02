@@ -10,7 +10,7 @@ import "./bubblemap.css";
  * Interactions: click a branch to fold or unfold it, click a bubble to select it (onSelect),
  * double-click to make it the centre (onFocus), drag to pan, wheel or buttons to zoom.
  */
-const BRANCH_COLORS = ["#14b8a6", "#8b5cf6", "#f59e0b", "#f43f5e", "#0ea5e9", "#22c55e", "#f97316", "#ec4899"];
+const BRANCH_COLORS = ["#2dd4bf", "#3b82f6", "#f5b83d", "#fb7185", "#a78bfa", "#2fd08a", "#fb923c", "#f472b6"];
 const R = { center: 80, branch: 64, leaf: 52, dot: 7 };
 const rad = (deg) => (deg * Math.PI) / 180;
 const polar = (cx, cy, r, deg) => [cx + r * Math.cos(rad(deg)), cy + r * Math.sin(rad(deg))];
@@ -34,7 +34,7 @@ function wrap(text, r, size) {
 function layout(center, collapsed) {
   const items = []; // { node, kind, x, y, r, color, parentKey, angle }
   const links = [];
-  items.push({ node: center, kind: "center", x: 0, y: 0, r: R.center, color: "#7c3aed", angle: -90 });
+  items.push({ node: center, kind: "center", x: 0, y: 0, r: R.center, color: "#3b82f6", angle: -90 });
   const kids = center.children || [];
   const n = kids.length || 1;
   const R1 = n <= 3 ? 220 : 240;
@@ -138,7 +138,7 @@ function Bubble({ it, selected, hovered, dim, folded, onClick, onDouble, onHover
     const { anchor, x: lx, y: ly } = it.label;
     body = (
       <>
-        <circle r={r + 2} fill={known ? masteryColor(node.mastery) : "#c9d1de"} stroke="#fff" strokeWidth="2" />
+        <circle r={r + 2} fill={known ? masteryColor(node.mastery) : "#3a4150"} stroke="#0b0f17" strokeWidth="2" />
         <text className="bm-dot-label" x={lx} y={ly} dominantBaseline="central" textAnchor={anchor}>
           {labelText(node)}
         </text>
@@ -148,22 +148,22 @@ function Bubble({ it, selected, hovered, dim, folded, onClick, onDouble, onHover
     body = (
       <>
         <circle r={r + 10} className="bm-halo" fill={color} />
-        <circle r={r} fill="#fff" stroke={color} strokeWidth="7" />
-        <Label lines={wrap(node.name, r, 22)} size={22} fill="#4c1d95" dy={-8} />
-        <text className="bm-sub bm-sub-lg" y={r - 24} textAnchor="middle" fill="#6d28d9">{stat}</text>
+        <circle r={r} fill="#0f1522" stroke={color} strokeWidth="7" />
+        <Label lines={wrap(node.name, r, 22)} size={22} fill="#eef1f6" dy={-8} />
+        <text className="bm-sub bm-sub-lg" y={r - 24} textAnchor="middle" fill="#93b4ff">{stat}</text>
       </>
     );
   } else if (kind === "branch") {
     body = (
       <>
         <MasteryRing r={r} node={node} />
-        <circle r={r} fill="#fff" stroke={color} strokeWidth="5" />
+        <circle r={r} fill="#111827" stroke={color} strokeWidth="5" />
         <Label lines={wrap(node.name, r, 16.5)} size={16.5} fill={color} dy={-8} />
         <text className="bm-sub" y={r - 17} textAnchor="middle" fill={color}>{stat}</text>
         {node.children?.length ? (
           <g transform={`translate(${r * 0.72}, ${-r * 0.72})`} className="bm-toggle">
             <circle r="11" fill={color} />
-            <text textAnchor="middle" dominantBaseline="central" fill="#fff" fontSize="15" fontWeight="700">{folded ? "+" : "−"}</text>
+            <text textAnchor="middle" dominantBaseline="central" fill="#0b0f17" fontSize="15" fontWeight="700">{folded ? "+" : "−"}</text>
           </g>
         ) : null}
       </>
