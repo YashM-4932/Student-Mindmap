@@ -137,6 +137,8 @@ class ImportOut(ImportSummaryOut):
     progress: dict
     key_approved_by: Optional[str]
     documents: List[DocumentOut]
+    # Live progress of a reading run in progress (pages total/done, current step); None otherwise.
+    live: Optional[dict] = None
 
     @classmethod
     def full(cls, imp: m.PaperImport, blockers: List[str]) -> "ImportOut":

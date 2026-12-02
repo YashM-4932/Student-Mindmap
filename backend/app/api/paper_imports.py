@@ -34,7 +34,7 @@ from app.schemas.paper_import import (
     ResponsesIn,
     ReviewerIn,
 )
-from app.services import paper_extraction, paper_import as pi, responses
+from app.services import extraction_progress, paper_extraction, paper_import as pi, responses
 from app.services.paper_pages import UnsupportedDocument
 from app.storage import Storage, delete_prefix_quietly, delete_quietly, get_storage
 
@@ -50,12 +50,30 @@ def get_session_factory() -> Callable[[], Session]:
     return SessionLocal
 
 
+INTERRUPTED = "reading stopped part-way (the server stopped or restarted); press Try again to read the pages again"
+
+
+def _settle_abandoned(db: Session, imp: m.PaperImport) -> m.PaperImport:
+    """An import left "extracting" with no reading run in this process was cut off (the server
+    stopped mid-run, so its background job died): mark it failed so the page offers a retry
+    instead of spinning forever."""
+    if imp.status == m.ImportStatus.EXTRACTING and not extraction_progress.running(imp.id):
+        imp.status = m.ImportStatus.FAILED
+        imp.issues = [i for i in (imp.issues or []) if i.get("code") != "extraction_interrupted"] + [
+            pi._issue("extraction_interrupted", INTERRUPTED)]
+        db.commit()
+        log.warning("paper import %s was left extracting with no run behind it; marked failed", imp.id)
+    return imp
+
+
 def _imp(db: Session, import_id: int) -> m.PaperImport:
     return pi.get_import(db, import_id)
 
 
 def _full(imp: m.PaperImport) -> ImportOut:
-    return ImportOut.full(imp, pi.blockers(imp))
+    out = ImportOut.full(imp, pi.blockers(imp))
+    out.live = extraction_progress.get(imp.id)
+    return out
 
 
 def _rejected(exc: UnsupportedDocument) -> HTTPException:
@@ -90,12 +108,14 @@ def create_import(body: PaperImportIn, db: Session = Depends(get_db)) -> ImportO
 @router.get(BASE, response_model=List[ImportSummaryOut])
 def list_imports(db: Session = Depends(get_db)) -> List[ImportSummaryOut]:
     rows = db.scalars(select(m.PaperImport).order_by(m.PaperImport.created_at.desc())).all()
+    for row in rows:
+        _settle_abandoned(db, row)
     return [ImportSummaryOut.of(i, pi.blockers(i)) for i in rows]
 
 
 @router.get(BASE + "/{import_id}", response_model=ImportOut)
 def get_import(import_id: int, db: Session = Depends(get_db)) -> ImportOut:
-    return _full(_imp(db, import_id))
+    return _full(_settle_abandoned(db, _imp(db, import_id)))
 
 
 @router.get(BASE + "/{import_id}/deletion", response_model=DeletionOut)
@@ -173,7 +193,16 @@ def _run_extraction(factory: Callable[[], Session], storage: Storage, claude: Op
     db = factory()
     try:
         imp = pi.get_import(db, import_id)
-        pi.run_extraction(db, storage, claude, imp, kinds=kinds, force=force)
+        docs = [d for d in imp.documents if not kinds or d.kind in kinds]
+        if claude is not None:
+            extraction_progress.set_total(import_id, sum(len(paper_extraction.pages_to_read(d, force)) for d in docs))
+        kind_label = {m.DocumentKind.QUESTION_PAPER: "question paper", m.DocumentKind.ANSWER_KEY: "answer key"}
+
+        def on_page(page: m.SourcePage) -> None:
+            extraction_progress.page(import_id, f"{kind_label.get(page.document.kind, 'page')} page {page.page_no}")
+
+        pi.run_extraction(db, storage, claude, imp, kinds=kinds, force=force, on_page=on_page)
+        imp.issues = [i for i in (imp.issues or []) if i.get("code") != "extraction_interrupted"]
         db.commit()
     except Exception as exc:  # keep the import visible as failed instead of stuck in "extracting"
         log.exception("paper extraction failed for import %s", import_id)
@@ -185,6 +214,7 @@ def _run_extraction(factory: Callable[[], Session], storage: Storage, claude: Op
             db.commit()
     finally:
         db.close()
+        extraction_progress.finish(import_id)
 
 
 @router.post(BASE + "/{import_id}/extract", response_model=ImportOut, status_code=status.HTTP_202_ACCEPTED)
@@ -198,7 +228,7 @@ def extract(
     factory: Callable[[], Session] = Depends(get_session_factory),
 ) -> ImportOut:
     """Starts extraction in the background; poll GET /paper-imports/{id} for progress."""
-    imp = _imp(db, import_id)
+    imp = _settle_abandoned(db, _imp(db, import_id))
     if imp.status == m.ImportStatus.EXTRACTING:
         raise crud.Conflict("extraction is already running")
     if not imp.documents:
@@ -206,8 +236,13 @@ def extract(
     if claude is not None and get_settings().ai_monthly_token_cap > 0 and \
             month_tokens(db) >= get_settings().ai_monthly_token_cap:
         claude = None  # monthly AI cap reached: pages wait to be read, as with no key
+    extraction_progress.start(import_id)  # before the commit, so no reader sees "extracting" without a run
     imp.status = m.ImportStatus.EXTRACTING
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        extraction_progress.finish(import_id)
+        raise
     background.add_task(_run_extraction, factory, storage, claude, import_id, body.kinds, body.force)
     return _full(imp)
 

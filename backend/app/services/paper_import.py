@@ -16,7 +16,7 @@ import hashlib
 import logging
 import re
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from pydantic import ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -223,6 +223,7 @@ def delete_import(db: Session, storage: Storage, imp: m.PaperImport) -> Deletion
 def run_extraction(
     db: Session, storage: Storage, claude: Optional[Claude], imp: m.PaperImport,
     kinds: Optional[List[m.DocumentKind]] = None, force: bool = False,
+    on_page: Optional[Callable[[m.SourcePage], None]] = None,
 ) -> dict:
     imp.status = m.ImportStatus.EXTRACTING
     db.flush()
@@ -231,7 +232,7 @@ def run_extraction(
         if kinds and doc.kind not in kinds:
             continue
         doc.status = m.DocumentStatus.EXTRACTING
-        r = paper_extraction.extract_document(db, storage, claude, doc, force=force)
+        r = paper_extraction.extract_document(db, storage, claude, doc, force=force, on_page=on_page)
         if r.pages_done or not r.waiting:
             doc.status = m.DocumentStatus.EXTRACTED if not r.pages_failed else m.DocumentStatus.FAILED
         else:

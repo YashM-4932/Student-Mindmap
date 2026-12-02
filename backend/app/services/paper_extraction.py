@@ -15,7 +15,7 @@ from __future__ import annotations
 import base64
 import logging
 from dataclasses import dataclass, field
-from typing import List, Literal, Optional
+from typing import Callable, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -163,10 +163,20 @@ class ExtractionResult:
         return self.__dict__.copy()
 
 
+def pages_to_read(doc: m.SourceDocument, force: bool = False) -> List[m.SourcePage]:
+    """The pages a run would send to the AI (for progress totals)."""
+    if doc.kind == m.DocumentKind.SOLUTION_KEY:
+        return []
+    return [p for p in doc.pages if (force or p.extraction is None) and p.quality != m.PageQuality.REJECTED]
+
+
 def extract_document(
-    db: Session, storage: Storage, claude: Optional[Claude], doc: m.SourceDocument, *, force: bool = False
+    db: Session, storage: Storage, claude: Optional[Claude], doc: m.SourceDocument, *, force: bool = False,
+    on_page: Optional[Callable[[m.SourcePage], None]] = None,
 ) -> ExtractionResult:
-    """Extract every not-yet-extracted, not-rejected page of one document."""
+    """Extract every not-yet-extracted, not-rejected page of one document.
+
+    ``on_page`` is told about each page just before it is sent to the AI (live progress)."""
     res = ExtractionResult()
     if doc.kind == m.DocumentKind.SOLUTION_KEY:
         return res  # Phase 2
@@ -190,6 +200,8 @@ def extract_document(
             page.error = f"page image could not be read: {exc}"
             res.pages_failed += 1
             continue
+        if on_page is not None:
+            on_page(page)
         try:
             out = claude.structured(system=system, content=content, output_model=model)
         except ClaudeUnavailable as exc:
