@@ -7,6 +7,7 @@ import {
 import { useApi } from "./hooks/useApi.js";
 import { api } from "./services/api.js";
 import ReadingProgress from "./components/ReadingProgress.jsx";
+import AiSwitch from "./components/AiSwitch.jsx";
 import { StudentProvider, useStudent } from "./state/student.jsx";
 
 // Pages load on first visit, so the charting and graph libraries are not in the first download.
@@ -153,6 +154,7 @@ function Shell() {
           <button type="button" className="icon-btn menu-btn" onClick={() => setMenu(true)} aria-label="Open menu"><IconMenu /></button>
           <span className="greet">Hi{name ? `, ${name}` : ""}</span>
           <SearchBox />
+          <AiSwitch />
           <Link to="/progress" className="icon-btn bell" aria-label="Progress updates" title="Progress updates"><IconBell /></Link>
           <StudentMenu />
           {/* Long reading pages show how far down the page you are, along the bottom of this bar. */}

@@ -83,6 +83,8 @@ const sit = (sid, aid) => `/students/${enc(sid)}/sittings/${enc(aid)}`;
 
 export const api = {
   health: () => request("/health"),
+  aiStatus: () => request("/ai"),
+  setAi: (enabled) => request("/ai", { method: "PUT", json: { enabled } }),
   students: () => request("/students"),
   student: (sid) => request(`/students/${enc(sid)}`),
   createStudent: (body) => request("/students", { method: "POST", json: body }),
