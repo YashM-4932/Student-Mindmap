@@ -14,7 +14,7 @@ from app.core.config import Settings, get_settings
 from app.data import concepts
 from app.db import get_db
 from app.schemas.blueprints import BLUEPRINTS
-from app.services import context_builder, fusion, memory, pipeline, privacy
+from app.services import feedback, fusion, memory, pipeline, privacy, strategy
 from app.storage import Storage, get_storage
 
 router = APIRouter(tags=["analysis"])
@@ -123,8 +123,7 @@ def rebuild_memory(student_id: str, db: Session = Depends(get_db), settings: Set
 def feedback_context(student_id: str, assessment_id: str, db: Session = Depends(get_db),
                      settings: Settings = Depends(get_settings)) -> dict:
     """The exact bounded context the feedback prompt would get (for inspection / evaluation)."""
-    ctx = context_builder.build_feedback_context(db, crud.get_sitting_for(db, student_id, assessment_id),
-                                                 settings.context_token_budget)
+    ctx = feedback.build_context(db, crud.get_sitting_for(db, student_id, assessment_id), settings)
     return {"blocks": ctx.blocks, "stats": ctx.stats}
 
 
@@ -134,7 +133,8 @@ def strategy_context(student_id: str, blueprint_id: str = "JEE_MAIN_2025", db: S
     crud.get_student(db, student_id)
     if blueprint_id not in BLUEPRINTS:
         raise crud.NotFound(f"unknown blueprint {blueprint_id}")
-    ctx = context_builder.build_strategy_context(db, student_id, BLUEPRINTS[blueprint_id](), settings.context_token_budget)
+    blueprint = BLUEPRINTS[blueprint_id]()
+    ctx = strategy.build_context(db, settings, student_id, blueprint, strategy.build_plan(db, student_id, blueprint))
     return {"blocks": ctx.blocks, "stats": ctx.stats}
 
 

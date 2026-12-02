@@ -32,7 +32,7 @@ from app.core.config import Settings
 from app.data.concepts import label_for_key
 from app.schemas.assessment import Blueprint, QuestionType
 from app.services.common import DEFAULT_EXPECTED_SECONDS, is_timed, skill_path, time_ratio
-from app.services.context_builder import Context, build_strategy_context
+from app.services.context_builder import Context, build_strategy_context, prompt_overhead
 from app.services.feedback import _NUMBER, _IDS, _fmt, time_issues, time_numbers  # same checker as feedback
 from app.services import navigation
 from app.services.memory import TRAIT_THRESHOLDS
@@ -361,18 +361,35 @@ def template_explanation(result: dict) -> dict:
     }
 
 
+def _shown(result: dict) -> dict:
+    return {k: result[k] for k in ("plan", "predicted", "confidence", "rationale")}
+
+
+def _plan_text(result: dict) -> str:
+    return "Plan (JSON):\n" + json.dumps(_shown(result), separators=(",", ":"), default=str)
+
+
+CONTEXT_HEADER = "\n\nStudent context (JSON):\n"
+
+
+def build_context(db: Session, settings: Settings, student_id: str, blueprint: Blueprint, result: dict) -> Context:
+    """Strategy context sized so the WHOLE prompt (system text, output schema, the plan JSON and
+    the context) stays within ``prompt_token_budget``."""
+    reserved = prompt_overhead(SYSTEM, StrategyExplanation, _plan_text(result), CONTEXT_HEADER)
+    return build_strategy_context(db, student_id, blueprint, settings.prompt_token_budget, reserved)
+
+
 def generate(db: Session, claude: Optional[Claude], settings: Settings, student_id: str, blueprint: Blueprint,
              exam_label: Optional[str] = None, paper: Optional[m.Assessment] = None) -> m.Strategy:
     crud.get_student(db, student_id)
     result = build_plan(db, student_id, blueprint, paper)
-    ctx = build_strategy_context(db, student_id, blueprint, settings.context_token_budget)
+    ctx = build_context(db, settings, student_id, blueprint, result)
     explanation, source = None, "template"
     if claude is not None:
         problems = None
+        shown = _shown(result)
         for attempt in (1, 2):
-            shown = {k: result[k] for k in ("plan", "predicted", "confidence", "rationale")}
-            text = ("Plan (JSON):\n" + json.dumps(shown, default=str)
-                    + "\n\nStudent context (JSON):\n" + json.dumps(ctx.blocks, default=str))
+            text = _plan_text(result) + CONTEXT_HEADER + json.dumps(ctx.blocks, separators=(",", ":"), default=str)
             if problems:
                 text += "\n\nYour previous answer was rejected:\n- " + "\n- ".join(problems)
             try:

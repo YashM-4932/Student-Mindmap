@@ -30,7 +30,11 @@ from app.data.concepts import label_for_key
 from app.services.common import expected_seconds, skill_label, skill_path, time_ratio
 from app.services.fusion import diagnoses_for
 
-CHARS_PER_TOKEN = 3.5  # conservative for compact JSON
+# Measured on live Groq calls (qwen3.8-27b): ≈2.95 characters per input token for the JSON-heavy
+# prompts this app sends. 3.5 under-counted by ~15%.
+CHARS_PER_TOKEN = 3.0
+MESSAGE_OVERHEAD_TOKENS = 16  # chat-template wrapping of the system and user messages
+RETRY_NOTE_TOKENS = 200  # room for the "your previous answer was rejected" note on a retry
 
 SEVERITY = {
     Diagnosis.CONCEPTUAL_GAP: 5, Diagnosis.SUBMISSION_ERROR: 4, Diagnosis.COMPUTATIONAL_SLIP: 4,
@@ -44,6 +48,22 @@ def estimate_tokens(obj: Any) -> int:
     return math.ceil(len(json.dumps(obj, separators=(",", ":"), default=str)) / CHARS_PER_TOKEN)
 
 
+def estimate_text_tokens(text: str) -> int:
+    return math.ceil(len(text) / CHARS_PER_TOKEN)
+
+
+def prompt_overhead(system: str, output_model: Any = None, *texts: str) -> int:
+    """Estimated tokens of everything in a prompt except the context blocks: the system prompt,
+    the output JSON schema (the Groq path appends it to the system prompt; Anthropic sends it as
+    the output format, which is billed as input too), any fixed text around the context (for
+    strategy, the plan JSON), the chat wrapping and room for one retry note."""
+    total = estimate_text_tokens(system) + MESSAGE_OVERHEAD_TOKENS + RETRY_NOTE_TOKENS
+    if output_model is not None:
+        schema = json.dumps(output_model.model_json_schema(), separators=(",", ":"))
+        total += estimate_text_tokens(schema) + 40  # + the "respond with JSON matching..." sentence
+    return total + sum(estimate_text_tokens(t) for t in texts)
+
+
 @dataclass
 class Context:
     blocks: Dict[str, Any]
@@ -51,28 +71,39 @@ class Context:
 
     @property
     def tokens(self) -> int:
+        """Estimated input tokens of the whole prompt (context + system, schema, fixed text)."""
         return self.stats["tokens_estimate"]
 
 
-def _fit(blocks: Dict[str, Any], priority: List[str], budget: int) -> Context:
+def _fit(blocks: Dict[str, Any], priority: List[str], budget: int, reserved: int = 0) -> Context:
     """Strict priority: starting from the least important block, trim its list (from the end) and
     then drop it, before touching the next block up, until under budget. A more important block
     is therefore never cut while a less important one is still present. The most important
-    block is never dropped."""
+    block is never dropped.
+
+    ``budget`` caps the whole prompt: ``reserved`` is the rest of the prompt (system text, output
+    schema, fixed text; see ``prompt_overhead``), so the context gets ``budget - reserved``."""
     blocks = {k: v for k, v in blocks.items()}
     trimmed, dropped = [], []
+
+    def over() -> bool:
+        return reserved + estimate_tokens(blocks) > budget
+
     for i, name in enumerate(reversed(priority)):
-        while estimate_tokens(blocks) > budget and isinstance(blocks.get(name), list) and len(blocks[name]) > 1:
+        while over() and isinstance(blocks.get(name), list) and len(blocks[name]) > 1:
             blocks[name] = blocks[name][:-1]
             if name not in trimmed:
                 trimmed.append(name)
-        if estimate_tokens(blocks) <= budget:
+        if not over():
             break
         if i < len(priority) - 1 and name in blocks:
             blocks.pop(name)
             dropped.append(name)
+    context = estimate_tokens(blocks)
     stats = {
-        "tokens_estimate": estimate_tokens(blocks),
+        "tokens_estimate": reserved + context,
+        "context_tokens_estimate": context,
+        "reserved_tokens": reserved,
         "budget": budget,
         "per_block": {k: estimate_tokens(v) for k, v in blocks.items()},
         "trimmed": trimmed,
@@ -235,7 +266,7 @@ def get_recent_performance(db: Session, student_id: str, limit: int = 5) -> List
 # ------------------------------------------------------------------------------ recipes
 
 
-def build_feedback_context(db: Session, sitting: m.Sitting, budget: int) -> Context:
+def build_feedback_context(db: Session, sitting: m.Sitting, budget: int, reserved: int = 0) -> Context:
     focus = {skill_path(a.question, "topic") for a in sitting.attempts}
     blocks = {
         "assessment": get_session_digest(db, sitting),
@@ -244,10 +275,11 @@ def build_feedback_context(db: Session, sitting: m.Sitting, budget: int) -> Cont
         "historical_insights": get_relevant_insights(db, sitting.student_id, sitting, limit=6),
         "profile": get_compact_profile(db, sitting.student_id, focus_topics=focus),
     }
-    return _fit(blocks, ["assessment", "tested_topics", "problem_attempts", "historical_insights", "profile"], budget)
+    return _fit(blocks, ["assessment", "tested_topics", "problem_attempts", "historical_insights", "profile"], budget, reserved)
 
 
-def build_strategy_context(db: Session, student_id: str, blueprint: Blueprint, budget: int) -> Context:
+def build_strategy_context(db: Session, student_id: str, blueprint: Blueprint, budget: int,
+                           reserved: int = 0) -> Context:
     blocks = {
         "exam": {"duration_minutes": blueprint.duration_minutes,
                  "sections": [{"section": s.section_id, "subject": s.subject.value, "type": s.question_type.value,
@@ -256,4 +288,4 @@ def build_strategy_context(db: Session, student_id: str, blueprint: Blueprint, b
         "recent_performance": get_recent_performance(db, student_id, limit=5),
         "insights": get_relevant_insights(db, student_id, None, limit=6),
     }
-    return _fit(blocks, ["exam", "profile", "recent_performance", "insights"], budget)
+    return _fit(blocks, ["exam", "profile", "recent_performance", "insights"], budget, reserved)

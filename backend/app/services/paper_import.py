@@ -849,7 +849,7 @@ def publish(
 
         for sitting in regraded:
             if sitting.processed_at is not None:
-                pipeline.process_sitting(db, storage, claude, settings, crud.get_sitting(db, sitting.id))
+                pipeline.process_sitting(db, storage, claude, settings, crud.get_sitting(db, sitting.id), rebuild=True)
                 reprocessed.append(sitting.id)
 
     imp.status = m.ImportStatus.PUBLISHED

@@ -53,11 +53,32 @@ TRAIT_THRESHOLDS = {
     "subject_switching": 0.10,  # share of visits that were quick unanswered returns left for another subject
 }
 EMA_ALPHA = 0.5
+TREND_WINDOW = 3  # sittings: trend = mastery change across the last 3 tests that touched the skill
+CANDIDATE_MAX_MISSES = 2  # a card seen once expires after 2 later tests that showed no sign of it
+CANDIDATE_MAX_AGE_DAYS = 60  # ...or when not seen again within this many days
 MAX_EVIDENCE_REFS = 10
 TRAIT_HISTORY = 5
 
 
 # ----------------------------------------------------------------------------- Step 10
+
+
+def _earlier_deltas(db: Session, sitting: m.Sitting) -> Dict[str, List[dict]]:
+    """Per skill key, the skill deltas of this student's earlier sittings already in memory,
+    oldest first (from the L2 digests). Used for the recent-window trend."""
+    rows = db.execute(
+        select(m.Sitting.taken_at, m.Sitting.id, m.SessionDigest.skill_deltas)
+        .join(m.SessionDigest, m.SessionDigest.sitting_id == m.Sitting.id)
+        .where(m.Sitting.student_id == sitting.student_id, m.Sitting.id != sitting.id,
+               m.Sitting.memory_applied_at.is_not(None))
+    ).all()
+    out: Dict[str, List[dict]] = defaultdict(list)
+    for taken, sid, deltas in sorted(rows, key=lambda r: (r[0], r[1])):
+        if (taken, sid) >= (sitting.taken_at, sitting.id):
+            continue  # only sittings before this one count
+        for key, d in (deltas or {}).items():
+            out[key].append(d)
+    return out
 
 
 def _update_skills(db: Session, sitting: m.Sitting, diagnoses) -> dict:
@@ -82,6 +103,7 @@ def _update_skills(db: Session, sitting: m.Sitting, diagnoses) -> dict:
         r.skill_key: r
         for r in db.scalars(select(m.SkillState).where(m.SkillState.student_id == sitting.student_id))
     }
+    history = _earlier_deltas(db, sitting)
     deltas = {}
     for (key, level), s in agg.items():
         row = existing.get(key)
@@ -99,7 +121,11 @@ def _update_skills(db: Session, sitting: m.Sitting, diagnoses) -> dict:
         row.computational_errors += s["comp"]
         row.mastery = round((row.correct + 1) / (row.attempts + 2), 4)
         row.confidence = round(row.attempts / (row.attempts + 5), 3)
-        row.trend = round(row.mastery - before, 4)
+        # Trend over a recent window: mastery now minus mastery before the oldest of the last
+        # TREND_WINDOW sittings that touched this skill (this one included).
+        window = history.get(key, [])[-(TREND_WINDOW - 1):] if TREND_WINDOW > 1 else []
+        start = window[0]["mastery_before"] if window else before
+        row.trend = round(row.mastery - start, 4)
         row.last_attempt_at = sitting.taken_at
         deltas[key] = {"level": level, "attempts": s["n"], "correct": s["c"],
                        "mastery_before": round(before, 4), "mastery_after": row.mastery}
@@ -247,6 +273,15 @@ def _topic_present(sitting: m.Sitting, scope: str) -> bool:
     )
 
 
+def _too_old(card: m.InsightCard, sitting: m.Sitting) -> bool:
+    if card.last_seen_at is None or sitting.taken_at is None:
+        return False
+    last, now = card.last_seen_at, sitting.taken_at
+    if (last.tzinfo is None) != (now.tzinfo is None):
+        last, now = last.replace(tzinfo=None), now.replace(tzinfo=None)
+    return (now - last).days > CANDIDATE_MAX_AGE_DAYS
+
+
 def _update_insights(db: Session, sitting: m.Sitting, detected: List[dict], timed: bool = True) -> Dict[str, int]:
     cards = {
         (c.pattern_id, c.scope): c
@@ -262,7 +297,7 @@ def _update_insights(db: Session, sitting: m.Sitting, detected: List[dict], time
         if card is None:
             card = m.InsightCard(
                 student_id=sitting.student_id, pattern_id=p["pattern_id"], scope=p["scope"],
-                status=m.InsightStatus.CANDIDATE, frequency=1, severity=round(p["severity"], 3),
+                status=m.InsightStatus.CANDIDATE, frequency=1, misses=0, severity=round(p["severity"], 3),
                 summary=SUMMARIES[p["pattern_id"]].format(scope=concepts.label_for_key(p["scope"])), evidence_refs=refs[:MAX_EVIDENCE_REFS],
                 first_seen_at=sitting.taken_at, last_seen_at=sitting.taken_at,
             )
@@ -272,6 +307,7 @@ def _update_insights(db: Session, sitting: m.Sitting, detected: List[dict], time
             card.frequency += 1
             card.severity = round(EMA_ALPHA * p["severity"] + (1 - EMA_ALPHA) * card.severity, 3)
             card.evidence_refs = (refs + list(card.evidence_refs or []))[:MAX_EVIDENCE_REFS]
+            card.misses = 0
             card.last_seen_at = sitting.taken_at
             if card.status != m.InsightStatus.OPEN and card.frequency >= 2:
                 card.status = m.InsightStatus.OPEN
@@ -279,11 +315,23 @@ def _update_insights(db: Session, sitting: m.Sitting, detected: List[dict], time
         card.confidence = round(min(1.0, card.frequency / 3), 3)
 
     for key, card in cards.items():
-        if key in seen or not _topic_present(sitting, card.scope):
+        if key in seen:
+            continue
+        if card.status == m.InsightStatus.CANDIDATE and _too_old(card, sitting):
+            # Seen once, long ago, never confirmed: it no longer describes the student.
+            card.status = m.InsightStatus.RESOLVED
+            stats["expired"] += 1
+            continue
+        if not _topic_present(sitting, card.scope):
             continue  # no new evidence either way
         if not timed and card.pattern_id in TRAITS:
             continue  # homework says nothing about exam-time behaviour
-        if card.status == m.InsightStatus.OPEN:
+        if card.status == m.InsightStatus.CANDIDATE:
+            card.misses = (card.misses or 0) + 1
+            if card.misses >= CANDIDATE_MAX_MISSES:
+                card.status = m.InsightStatus.RESOLVED
+                stats["expired"] += 1
+        elif card.status == m.InsightStatus.OPEN:
             card.status = m.InsightStatus.IMPROVING
             stats["improving"] += 1
         elif card.status == m.InsightStatus.IMPROVING:
@@ -378,7 +426,7 @@ def insight_dict(c: m.InsightCard) -> dict:
     return {
         "id": c.id, "pattern_id": c.pattern_id, "scope": c.scope,
         "scope_label": concepts.label_for_key(c.scope) if c.scope != "global" else "global", "status": c.status.value,
-        "frequency": c.frequency, "confidence": c.confidence, "severity": c.severity, "summary": c.summary,
+        "frequency": c.frequency, "misses": c.misses, "confidence": c.confidence, "severity": c.severity, "summary": c.summary,
         "evidence_refs": c.evidence_refs,
         "first_seen_at": c.first_seen_at.isoformat() if c.first_seen_at else None,
         "last_seen_at": c.last_seen_at.isoformat() if c.last_seen_at else None,

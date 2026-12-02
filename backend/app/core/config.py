@@ -51,7 +51,11 @@ class Settings(BaseSettings):
     vision_min_legibility: float = 0.4  # below → "unreadable": kept as uncertain evidence only
     vision_min_confidence: float = 0.5
     memory_confidence_threshold: float = 0.6  # diagnoses below this never touch long-term memory
-    context_token_budget: int = 3500  # per-prompt cap for retrieved student context
+    # Cap on the estimated input tokens of a whole feedback/strategy prompt: system text, output
+    # schema, fixed text and the retrieved context together. Context blocks are trimmed to fit.
+    # (Before 2026-12-03 this was CONTEXT_TOKEN_BUDGET=3500 and counted the context only, which
+    # was about half of the real prompt; the old name is no longer read.)
+    prompt_token_budget: int = 5000
 
     cors_origins: List[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     # Step 18: when set, every API call except /api/health needs "Authorization: Bearer <token>".

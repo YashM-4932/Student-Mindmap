@@ -46,7 +46,7 @@ class StructuredResult(Generic[T]):
 
 class ClaudeUnavailable(RuntimeError):
     """No usable answer. ``fatal`` means further calls in this run will fail the same way
-    (no credentials, bad model) and should not be attempted."""
+    (no credentials, bad model, the provider's daily quota spent) and should not be attempted."""
 
     def __init__(self, reason: str, *, status: str = "error", fatal: bool = False, usage: Optional[Usage] = None):
         super().__init__(reason)

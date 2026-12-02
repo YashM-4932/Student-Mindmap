@@ -6,7 +6,7 @@ import pytest
 
 from tests.helpers import add_student, sample, upload_and_process, varied_sitting
 
-BUDGET = 3500  # Settings.context_token_budget default
+BUDGET = 5000  # Settings.prompt_token_budget default (whole prompt, not just the context)
 
 
 def history(client, sid: str, n: int) -> str:

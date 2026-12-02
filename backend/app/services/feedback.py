@@ -25,7 +25,7 @@ from app import models as m
 from app.ai import ledger
 from app.ai.claude import Claude, ClaudeUnavailable
 from app.core.config import Settings
-from app.services.context_builder import Context, build_feedback_context
+from app.services.context_builder import Context, build_feedback_context, prompt_overhead
 
 FindingType = Literal[
     "conceptual_gap", "computational_slip", "method_inefficiency", "time_management",
@@ -327,16 +327,26 @@ def template_report(ctx: Context) -> dict:
 # ---------------------------------------------------------------------------- generation
 
 
+PROMPT_HEADER = "Context for this student's assessment (JSON):\n"
+
+
+def build_context(db: Session, sitting: m.Sitting, settings: Settings) -> Context:
+    """Feedback context sized so the WHOLE prompt (system text, output schema, header and
+    context) stays within ``prompt_token_budget``."""
+    reserved = prompt_overhead(SYSTEM, FeedbackOutput, PROMPT_HEADER)
+    return build_feedback_context(db, sitting, settings.prompt_token_budget, reserved)
+
+
 def _prompt(ctx: Context, problems: Optional[List[str]]) -> List[dict]:
     # Compact JSON: the context budget is estimated on compact JSON, and indenting added ~40%.
-    text = "Context for this student's assessment (JSON):\n" + json.dumps(ctx.blocks, separators=(",", ":"), default=str)
+    text = PROMPT_HEADER + json.dumps(ctx.blocks, separators=(",", ":"), default=str)
     if problems:
         text += ("\n\nYour previous answer was rejected for these reasons. Fix them:\n- " + "\n- ".join(problems[:10]))
     return [{"type": "text", "text": text}]
 
 
 def generate(db: Session, claude: Optional[Claude], settings: Settings, sitting: m.Sitting) -> m.FeedbackReport:
-    ctx = build_feedback_context(db, sitting, settings.context_token_budget)
+    ctx = build_context(db, sitting, settings)
     ids = {"student_id": sitting.student_id, "assessment_id": sitting.assessment_id}
     report, source, model = None, "template", None
     validation: dict = {"attempts": []}

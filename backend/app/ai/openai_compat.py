@@ -25,8 +25,24 @@ from app.ai.claude import ClaudeUnavailable, StructuredResult, Usage
 
 _THINK = re.compile(r"<think>.*?</think>", re.S)
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.S)
-MAX_RETRIES = 3
-MAX_RETRY_WAIT = 30.0
+MAX_RETRIES = 4
+MAX_RETRY_WAIT = 60.0  # Groq's per-minute limits ask for waits of up to about a minute
+_OUTPUT_LIMIT = re.compile(r"output tokens per minute \(OTPM\): Limit (\d+)")
+_DAILY = re.compile(r"per day|\(TPD\)|\(RPD\)")
+_TRY_AGAIN = re.compile(r"try again in (?:(\d+)m)?(\d+(?:\.\d+)?)s")
+
+
+def _retry_wait(r: httpx.Response, attempt: int) -> float:
+    """Seconds to wait before retrying: the retry-after header, else the "try again in 1m2.5s"
+    hint in Groq's error message, else exponential backoff."""
+    try:
+        return float(r.headers.get("retry-after", ""))
+    except ValueError:
+        pass
+    hint = _TRY_AGAIN.search(r.text)
+    if hint:
+        return int(hint.group(1) or 0) * 60 + float(hint.group(2)) + 0.5
+    return 2.0 ** attempt
 
 
 def convert_content(blocks: List[dict]) -> Any:
@@ -78,15 +94,19 @@ class OpenAICompatibleLLM:
             else:
                 if r.status_code != 429 and r.status_code < 500:
                     return r
-                if r.status_code == 429 and ("Request too large" in r.text or "per day" in r.text):
-                    return r  # waiting won't help: the request exceeds a limit or the daily quota is spent
+                if r.status_code == 429 and "Request too large" in r.text:
+                    limit = _OUTPUT_LIMIT.search(r.text)
+                    # The reply limit (max_tokens) is above the per-minute output allowance: ask
+                    # again once with a limit that fits, instead of failing every call.
+                    if limit and int(limit.group(1)) - 50 >= 256 and body["max_tokens"] > int(limit.group(1)) - 50:
+                        body = {**body, "max_tokens": int(limit.group(1)) - 50}
+                        continue
+                    return r  # waiting won't help: the request exceeds a limit
+                if r.status_code == 429 and _DAILY.search(r.text):
+                    return r  # the daily quota is spent; only a later run can succeed
                 if attempt >= MAX_RETRIES:
                     return r
-                try:
-                    wait = float(r.headers.get("retry-after", ""))
-                except ValueError:
-                    wait = 2.0 ** attempt
-                self._sleep(min(MAX_RETRY_WAIT, max(0.5, wait)))
+                self._sleep(min(MAX_RETRY_WAIT, max(0.5, _retry_wait(r, attempt))))
                 attempt += 1
                 continue
             self._sleep(min(MAX_RETRY_WAIT, 2.0 ** attempt))
@@ -112,6 +132,9 @@ class OpenAICompatibleLLM:
             detail = r.text[:400]
             if r.status_code in (401, 403, 404):
                 raise ClaudeUnavailable(f"{self.provider} {r.status_code}: {detail}", fatal=True)
+            if r.status_code == 429 and _DAILY.search(r.text):
+                # Every further call today fails the same way: stop this run; a later run retries.
+                raise ClaudeUnavailable(f"{self.provider} 429 (daily quota spent): {detail}", fatal=True)
             status = "invalid" if "json_validate_failed" in detail else "error"
             raise ClaudeUnavailable(f"{self.provider} {r.status_code}: {detail}", status=status)
 

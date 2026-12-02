@@ -108,6 +108,8 @@ class InsightCard(TimestampMixin, Base):
         str_enum(InsightStatus, "insight_status"), default=InsightStatus.CANDIDATE, nullable=False, index=True
     )
     frequency: Mapped[int] = mapped_column(Integer, default=1, nullable=False)  # sittings showing the pattern
+    # Later tests that could have shown the pattern but did not, while the card is still a candidate.
+    misses: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     confidence: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     severity: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)  # used for retrieval ranking
     summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
