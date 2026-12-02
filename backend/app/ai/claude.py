@@ -193,11 +193,28 @@ def _close_quietly(llm: Optional[Claude]) -> None:
             log.info("closing AI client failed: %s", exc)
 
 
+# Runtime AI switch, flipped from the app's header (PUT /api/ai). Off means every AI step takes
+# its deterministic fallback, exactly as when no credentials are set. Held in memory: a restart
+# turns AI back on (the default).
+_ai_switch_on = True
+
+
+def ai_switch_on() -> bool:
+    return _ai_switch_on
+
+
+def set_ai_switch(on: bool) -> None:
+    global _ai_switch_on
+    _ai_switch_on = bool(on)
+
+
 def get_claude() -> Optional[Claude]:
     """FastAPI dependency (name kept for compatibility): the shared AI client, or None."""
     global _llm_cache
     from app.core.config import get_settings
 
+    if not _ai_switch_on:
+        return None
     settings = get_settings()
     key = _llm_key(settings)
     with _llm_lock:
