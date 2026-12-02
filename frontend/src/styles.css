@@ -439,11 +439,13 @@ body { background: radial-gradient(1200px 700px at 85% 10%, rgba(59, 130, 246, 0
 }
 
 /* AI status pill + switch (top bar) */
+.ai-wrap { position: relative; margin-left: auto; }
+.ai-wrap + .bell { margin-left: 0; }
 .ai-pill {
-  margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border-radius: 999px;
   background: var(--surface-2); border: 1px solid var(--grid); font-size: 0.85rem; white-space: nowrap; color: var(--ink-soft);
 }
-.ai-pill + .bell { margin-left: 0; }
+.ai-open { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
 .ai-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint); flex: none; }
 .ai-pill.ok .ai-dot { background: var(--correct); box-shadow: 0 0 8px rgba(47, 208, 138, 0.7); }
 .ai-pill.ok .ai-text { color: var(--correct); }
@@ -460,5 +462,17 @@ body { background: radial-gradient(1200px 700px at 85% 10%, rgba(59, 130, 246, 0
 .ai-toggle.on { background: linear-gradient(90deg, #16a34a, #2fd08a); }
 .ai-toggle.on > span { transform: translateX(16px); }
 .ai-toggle:disabled { cursor: progress; }
-@media (max-width: 900px) { .ai-pill { margin-left: auto; } .ai-pill .ai-text { display: none; } .ai-pill { padding-left: 8px; } }
+@media (max-width: 900px) { .ai-pill .ai-text { display: none; } .ai-pill { padding-left: 8px; } }
+.ai-pop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: min(340px, calc(100vw - 32px));
+  background: #111622; border: 1px solid var(--grid-strong); border-radius: 12px; padding: 14px 16px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); display: grid; gap: 6px; white-space: normal;
+}
+.ai-pop p { overflow-wrap: anywhere; }
+.ai-key { display: grid; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--grid); }
+.ai-key-row { display: flex; gap: 6px; }
+.ai-key-row input { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; }
+.small-btn { padding: 4px 10px; font-size: 0.8rem; }
+.ai-ok { color: var(--correct); font-size: 0.85rem; }
+.ai-err { color: #ff8a7a; }
 @media (max-width: 1180px) { .greet { display: none; } .search { margin-left: 0; } }

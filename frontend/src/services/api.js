@@ -85,6 +85,7 @@ export const api = {
   health: () => request("/health"),
   aiStatus: () => request("/ai"),
   setAi: (enabled) => request("/ai", { method: "PUT", json: { enabled } }),
+  setAiKey: (apiKey) => request("/ai/key", { method: "PUT", json: { api_key: apiKey } }),
   students: () => request("/students"),
   student: (sid) => request(`/students/${enc(sid)}`),
   createStudent: (body) => request("/students", { method: "POST", json: body }),
