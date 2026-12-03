@@ -2,10 +2,33 @@ from functools import lru_cache
 from pathlib import Path
 from typing import List, Literal, Optional
 
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 PROJECT_DIR = BACKEND_DIR.parent
+
+# Query parameters some hosts add to their connection strings that libpq/psycopg rejects
+# (Supabase's Vercel integration appends "supa=base-pooler.x"; "pgbouncer=true" is a Prisma flag).
+_NON_LIBPQ_PARAMS = {"supa", "pgbouncer"}
+
+
+def normalize_database_url(url: str) -> str:
+    """Make a host-provided PostgreSQL URL usable by SQLAlchemy with the Psycopg 3 driver.
+
+    Supabase, Vercel and most hosts hand out ``postgres://`` or ``postgresql://`` URLs, which
+    SQLAlchemy maps to psycopg2 (not installed). Those become ``postgresql+psycopg://``.
+    Any other URL (SQLite, an explicit driver) is returned unchanged apart from whitespace.
+    """
+    url = url.strip()
+    scheme, sep, rest = url.partition("://")
+    if not sep or scheme.lower() not in ("postgres", "postgresql", "postgresql+psycopg"):
+        return url
+    parts = urlsplit("postgresql+psycopg://" + rest)
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in _NON_LIBPQ_PARAMS]
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 class Settings(BaseSettings):
@@ -21,7 +44,9 @@ class Settings(BaseSettings):
     environment: str = "development"
     api_docs: Optional[bool] = None
 
-    # SQLite for local dev; swap to postgresql+psycopg://... later without code changes.
+    # Read from the DATABASE_URL environment variable (or .env). Unset: SQLite for local dev.
+    # Production (Vercel): the Supabase transaction pooler URL, port 6543; postgres:// and
+    # postgresql:// are accepted and switched to the Psycopg 3 driver (see normalize_database_url).
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'student_mindmap.db').as_posix()}"
 
     # AI provider: "anthropic" (Claude) or "groq" (OpenAI-compatible API, e.g. Qwen models).
@@ -79,6 +104,11 @@ class Settings(BaseSettings):
     # the long edge (~3.75 MP); Step 6 may send a smaller copy if token cost matters more.
     rough_work_max_edge: int = 2576
     rough_work_max_pixels: int = 3_750_000
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalize_database_url(cls, v: str) -> str:
+        return normalize_database_url(v)
 
     @property
     def is_production(self) -> bool:

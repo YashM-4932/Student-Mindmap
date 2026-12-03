@@ -24,7 +24,7 @@ def _tables(url: str) -> set:
 def _cfg(url: str) -> Config:
     cfg = Config(str(BACKEND / "alembic.ini"))
     cfg.set_main_option("script_location", str(BACKEND / "migrations"))
-    cfg.set_main_option("sqlalchemy.url", url)
+    cfg.set_main_option("sqlalchemy.url", url.replace("%", "%%"))  # ConfigParser: % must be doubled
     return cfg
 
 

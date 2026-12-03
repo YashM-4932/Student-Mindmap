@@ -4,7 +4,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 import app.models  # noqa: F401  (registers all tables on Base.metadata)
-from app.core.config import get_settings
+from app.core.config import get_settings, normalize_database_url
 from app.db import Base
 
 config = context.config
@@ -12,9 +12,18 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Tests / scripts may pass an explicit URL; otherwise use the app settings.
-if not config.get_main_option("sqlalchemy.url"):
-    config.set_main_option("sqlalchemy.url", get_settings().database_url)
+
+def _set_url(url: str) -> None:
+    # Alembic's config is a ConfigParser with %-interpolation: a percent-encoded password
+    # (e.g. "p%40ss" for "p@ss") would raise "invalid interpolation syntax" or be mangled.
+    # Doubling every % stores the URL literally; get_main_option / get_section undo it.
+    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+
+
+# Tests / scripts may pass an explicit URL (already %-escaped); otherwise use the app settings,
+# i.e. DATABASE_URL. Either way postgres:// URLs are switched to the Psycopg 3 driver.
+_explicit = config.get_main_option("sqlalchemy.url")
+_set_url(normalize_database_url(_explicit) if _explicit else get_settings().database_url)
 
 target_metadata = Base.metadata
 
@@ -41,6 +50,8 @@ def run_migrations_online() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        # Safe through Supabase's transaction pooler too (no server-side prepared statements).
+        connect_args={} if _is_sqlite() else {"prepare_threshold": None},
     )
     with connectable.connect() as connection:
         context.configure(

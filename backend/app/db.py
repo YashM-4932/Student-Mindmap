@@ -1,6 +1,16 @@
 """Database engine and session factory.
 
-Works with SQLite (local dev) and PostgreSQL (later) — only DATABASE_URL changes.
+Works with SQLite (local dev) and PostgreSQL (production) — only DATABASE_URL changes.
+
+PostgreSQL runs behind Supabase's transaction pooler (PgBouncer-style, port 6543) on Vercel
+serverless functions, so the engine:
+  * keeps no client-side pool (NullPool): each session opens a connection and closes it when it
+    is done. A frozen or recycled function instance can't hold idle connections, and the pooler
+    does the pooling;
+  * turns off Psycopg 3 server-side prepared statements (prepare_threshold=None): a transaction
+    pooler hands each transaction to any backend connection, so a statement prepared on one is
+    missing (or already exists) on the next;
+  * gives up connecting after a few seconds instead of hanging the function until it times out.
 """
 
 from typing import Iterator
@@ -8,8 +18,9 @@ from typing import Iterator
 from sqlalchemy import MetaData, create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
-from app.core.config import get_settings
+from app.core.config import get_settings, normalize_database_url
 
 # Deterministic constraint names so Alembic migrations work on SQLite (batch mode) and Postgres.
 NAMING_CONVENTION = {
@@ -25,13 +36,24 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
+POSTGRES_CONNECT_TIMEOUT_SECONDS = 10
+
+
 def make_engine(url: str) -> Engine:
+    url = normalize_database_url(url)
     is_sqlite = url.startswith("sqlite")
-    engine = create_engine(
-        url,
-        connect_args={"check_same_thread": False} if is_sqlite else {},
-        pool_pre_ping=not is_sqlite,
-    )
+    if url.startswith("postgresql"):
+        engine = create_engine(
+            url,
+            poolclass=NullPool,
+            connect_args={"prepare_threshold": None, "connect_timeout": POSTGRES_CONNECT_TIMEOUT_SECONDS},
+        )
+    else:
+        engine = create_engine(
+            url,
+            connect_args={"check_same_thread": False} if is_sqlite else {},
+            pool_pre_ping=not is_sqlite,
+        )
     if is_sqlite:
         # SQLite ignores foreign keys unless asked; keep behaviour close to Postgres.
         @event.listens_for(engine, "connect")
