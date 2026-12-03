@@ -108,14 +108,20 @@ def get_rough_work_file(
     uri = row.uri if variant == "processed" else row.original_uri
     if not uri:
         raise crud.NotFound(f"no {variant} image stored for page {page} (status: {row.status.value})")
-    path = storage.local_path(uri)
-    if path is None:
+    if not storage.owns(uri):
         raise crud.NotFound(f"image is not stored on this server: {uri}")
     if variant == "processed":
         media_type = row.content_type or "image/png"
     else:
         media_type = ((row.preprocessing or {}).get("original") or {}).get("content_type") or "application/octet-stream"
-    return FileResponse(path, media_type=media_type)
+    path = storage.local_path(uri)
+    if path is not None:
+        return FileResponse(path, media_type=media_type)
+    try:  # object storage (Supabase): no file on this server, so send the bytes
+        data = storage.get(uri)
+    except FileNotFoundError:
+        raise crud.NotFound(f"no {variant} image stored for page {page}")
+    return Response(data, media_type=media_type)
 
 
 @router.delete(QUESTION_PATH + "/{page}", status_code=status.HTTP_204_NO_CONTENT)

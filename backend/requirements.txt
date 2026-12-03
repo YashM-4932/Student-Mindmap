@@ -10,6 +10,7 @@ pillow>=10.4
 numpy>=1.26
 pypdfium2>=4.30
 psycopg[binary]>=3.2  # PostgreSQL driver (production); SQLite needs nothing extra
+supabase>=2.33,<3  # Supabase Storage for files in production (STORAGE_BACKEND=supabase)
 
 # dev / test
 pytest>=8.0

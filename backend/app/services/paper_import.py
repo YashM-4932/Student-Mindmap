@@ -33,7 +33,7 @@ from app.models.types import utcnow
 from app.schemas.assessment import _normalize_answer
 from app.services import grading, paper_extraction, paper_pages
 from app.services.paper_text import UNREADABLE, normalize_units, scrub_placeholders
-from app.storage import Storage
+from app.storage import Storage, object_size
 
 log = logging.getLogger(__name__)
 
@@ -174,11 +174,7 @@ def storage_prefix(imp: m.PaperImport) -> str:
 
 
 def _file_size(storage: Storage, uri: str) -> int:
-    try:
-        path = storage.local_path(uri)
-        return path.stat().st_size if path else 0
-    except (OSError, ValueError):
-        return 0
+    return object_size(storage, uri)  # local file or Supabase object; 0 if unknown
 
 
 def deletion_plan(db: Session, storage: Storage, imp: m.PaperImport) -> DeletionPlan:

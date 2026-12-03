@@ -89,9 +89,17 @@ class Settings(BaseSettings):
     frontend_dist: Optional[Path] = PROJECT_DIR / "frontend" / "dist"
 
     # ---- File storage (Step 5). Only URIs go in the database. -------------------------
-    # "local" keeps files under storage_dir; S3 / Cloudinary can be added behind app.storage.
+    # "local" keeps files under storage_dir (development). "supabase" keeps them in a private
+    # Supabase Storage bucket (Vercel: its filesystem is read-only). See app.storage.
     storage_backend: str = "local"
     storage_dir: Path = BACKEND_DIR / "storage"
+    supabase_url: str = ""  # https://<project-ref>.supabase.co
+    # Server-side secret key (sb_secret_...). Backend environment only; never the frontend.
+    supabase_secret_key: str = ""
+    # Legacy JWT service_role key, used only when SUPABASE_SECRET_KEY is empty.
+    supabase_service_role_key: str = ""
+    supabase_storage_bucket: str = "student-mindmap-files"
+    supabase_storage_timeout: int = 30  # seconds per storage request
     store_raw_payloads: bool = True  # L0: keep each accepted assessment payload for audit
 
     # ---- Rough-work uploads ------------------------------------------------------------
@@ -109,6 +117,10 @@ class Settings(BaseSettings):
     @classmethod
     def _normalize_database_url(cls, v: str) -> str:
         return normalize_database_url(v)
+
+    @property
+    def supabase_storage_key(self) -> str:
+        return (self.supabase_secret_key or self.supabase_service_role_key).strip()
 
     @property
     def is_production(self) -> bool:

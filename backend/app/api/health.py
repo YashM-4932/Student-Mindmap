@@ -37,6 +37,7 @@ def health(db: Session = Depends(get_db)) -> dict:
         "status": "ok" if db_status == "ok" else "degraded",
         "database": db_status,
         "database_backend": settings.database_url.split(":", 1)[0],
+        "storage_backend": settings.storage_backend,
         "ai_provider": settings.llm_provider,
         "ai_model": model_name(settings),
         "ai_configured": settings.claude_enabled and credentials_available(settings),

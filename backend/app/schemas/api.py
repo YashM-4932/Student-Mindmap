@@ -8,7 +8,7 @@ from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import models as m
-from app.storage import LOCAL_SCHEME
+from app.storage import SCHEMES
 from app.schemas.assessment import (
     ID_PATTERN,
     Blueprint,
@@ -148,7 +148,7 @@ class RoughWorkOut(BaseModel):
         base = f"/api/students/{student_id}/sittings/{assessment_id}/questions/{question_id}/rough-work/{r.page}/file"
 
         def served(uri: Optional[str]) -> bool:
-            return bool(uri) and uri.startswith(f"{LOCAL_SCHEME}://")
+            return bool(uri) and uri.split("://", 1)[0] in SCHEMES
 
         return cls(
             id=r.id, question_id=question_id, page=r.page, status=r.status, filename=r.filename,

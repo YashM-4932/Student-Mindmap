@@ -45,9 +45,14 @@ API_AUTH_TOKEN=a-long-random-string
 
 1. **Database:** a managed PostgreSQL (e.g. the host's add-on). Set
    `DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/DB`.
-2. **Files:** the only storage backend today is a local folder (`STORAGE_DIR`, default
-   `/data/storage` in the image). Mount a persistent volume there and run **one** instance. Running
-   several instances needs an S3 / Cloudinary implementation of `app/storage.py` (same interface).
+2. **Files:** `STORAGE_BACKEND=local` keeps them in a folder (`STORAGE_DIR`, default
+   `/data/storage` in the image): mount a persistent volume there and run **one** instance.
+   `STORAGE_BACKEND=supabase` keeps them in a **private** Supabase Storage bucket and is required on
+   Vercel (read-only filesystem, many instances). Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY`
+   (`sb_secret_...`, server-side only) and `SUPABASE_STORAGE_BUCKET`. Object keys are the same in
+   both (`papers/...`, `rough_work/...`, `raw/...`); URIs are `local://<key>` or `supabase://<key>`.
+   **Vercel request bodies are limited to 4.5 MB**, so larger uploads (a scanned paper PDF, a bulk
+   rough-work upload) are refused by Vercel before they reach the API, whatever the app's own limits.
 3. **Secrets:** `ANTHROPIC_API_KEY` (AI features), `API_AUTH_TOKEN` (required before any real
    student data is stored; the frontend asks for it on the Upload page).
 4. **CORS:** not needed when the frontend is served by the same container. If you host the frontend
@@ -64,6 +69,11 @@ API_AUTH_TOKEN=a-long-random-string
 |---|---|---|
 | `DATABASE_URL` | SQLite file in `backend/` | Database connection |
 | `STORAGE_DIR` | `backend/storage` | Uploaded images and archived payloads |
+| `STORAGE_BACKEND` | `local` | `local` or `supabase` |
+| `SUPABASE_URL` | – | `https://<project-ref>.supabase.co` (supabase backend) |
+| `SUPABASE_SECRET_KEY` | – | Server-side secret key `sb_secret_...` (supabase backend; never the publishable key) |
+| `SUPABASE_SERVICE_ROLE_KEY` | – | Legacy service_role JWT, used only if `SUPABASE_SECRET_KEY` is empty |
+| `SUPABASE_STORAGE_BUCKET` | `student-mindmap-files` | Private bucket for all uploaded files |
 | `FRONTEND_DIST` | `frontend/dist` | Built frontend to serve at `/` |
 | `ANTHROPIC_API_KEY` | – | Claude access (AI steps fall back to rules without it) |
 | `CLAUDE_MODEL` | `claude-opus-5-5` | Model for all AI steps |
