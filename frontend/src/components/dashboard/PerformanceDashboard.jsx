@@ -19,6 +19,8 @@ function Tile({ cardKey, label, onOpen, children, sub }) {
 
 const shortChapter = (name) => (name ? name.split("/").pop() : "–");
 const fmt = (x) => (x === null || x === undefined ? "–" : Number(x).toFixed(1));
+// Marks to one decimal, the same rounding as the "+N" total beside them (12.32 → 12.3, 5 → 5).
+const fmtMarks = (x) => String(Math.round((x || 0) * 10) / 10);
 
 export default function PerformanceDashboard({ data, onBack, onOpenCard, onOpenStrategy }) {
   const s = data.score;
@@ -56,7 +58,7 @@ export default function PerformanceDashboard({ data, onBack, onOpenCard, onOpenS
           <span className="score-big pd-recover">+{recoverable}</span>
           <span className="muted">
             {fmt(left.current_percent)}% now, {fmt(left.potential_percent)}% possible
-            ({left.confirmed_marks} certain, {left.estimated_marks} estimated)
+            ({fmtMarks(left.confirmed_marks)} certain, {fmtMarks(left.estimated_marks)} estimated)
           </span>
           <span className="pd-tile-more" aria-hidden="true">Where the marks went ›</span>
         </button>

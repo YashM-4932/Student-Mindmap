@@ -19,9 +19,11 @@ from app.db import SessionLocal, get_db
 from app.schemas.api import IngestOut
 from app.schemas.blueprints import BLUEPRINTS
 from app.schemas.paper_import import (
+    BlueprintIn,
     BulkIn,
     DeletionOut,
     DocumentOut,
+    MarkingIn,
     DraftOut,
     DraftPatchIn,
     ExtractIn,
@@ -92,15 +94,36 @@ def taxonomy() -> dict:
     }
 
 
+FROM_PAPER = "FROM_PAPER"
+
+
+def _blueprint(blueprint_id: str):
+    """(blueprint, mode) for a blueprint id; FROM_PAPER starts from JEE Main's marking and
+    duration and takes its sections from the printed paper."""
+    if blueprint_id == FROM_PAPER:
+        return BLUEPRINTS["JEE_MAIN_2025"](), "from_paper"
+    if blueprint_id in BLUEPRINTS:
+        return BLUEPRINTS[blueprint_id](), "fixed"
+    raise HTTPException(422, f"unknown blueprint_id {blueprint_id!r}; known: {sorted(BLUEPRINTS) + [FROM_PAPER]}")
+
+
 @router.post(BASE, response_model=ImportOut, status_code=status.HTTP_201_CREATED)
 def create_import(body: PaperImportIn, db: Session = Depends(get_db)) -> ImportOut:
     if body.blueprint is not None:
-        bp = body.blueprint
-    elif body.blueprint_id in BLUEPRINTS:
-        bp = BLUEPRINTS[body.blueprint_id]()
+        bp, mode = body.blueprint, "fixed"
     else:
-        raise HTTPException(422, f"unknown blueprint_id {body.blueprint_id!r}; known: {sorted(BLUEPRINTS)}")
-    imp = pi.create_import(db, body.assessment_id, body.title, bp)
+        bp, mode = _blueprint(body.blueprint_id)
+    imp = pi.create_import(db, body.assessment_id, body.title, bp, mode)
+    db.commit()
+    return _full(imp)
+
+
+@router.put(BASE + "/{import_id}/blueprint", response_model=ImportOut)
+def set_blueprint(import_id: int, body: BlueprintIn, db: Session = Depends(get_db)) -> ImportOut:
+    """Use the paper's own printed sections (FROM_PAPER) or a built-in blueprint, before publishing."""
+    bp, mode = _blueprint(body.blueprint_id)
+    imp = _imp(db, import_id)
+    pi.set_blueprint_mode(db, imp, mode, bp if mode == "fixed" else None)
     db.commit()
     return _full(imp)
 
@@ -163,8 +186,39 @@ def upload_documents(
             db.rollback()
             raise HTTPException(exc.status_code, f"{f.filename}: {exc.detail}")
         out.append(DocumentOut.of(r.document, created=r.created))
+    if imp.drafts:  # pages added after a reading: say at once that they still need reading
+        pi.rebuild_drafts(db, imp)
     db.commit()
     return out
+
+
+@router.put(BASE + "/{import_id}/marking", response_model=ImportOut)
+def set_marking(import_id: int, body: MarkingIn, db: Session = Depends(get_db)) -> ImportOut:
+    """Marks for a correct, wrong and blank answer, for every question of this paper."""
+    imp = _imp(db, import_id)
+    pi.set_marking(db, imp, body.model_dump())
+    db.commit()
+    return _full(imp)
+
+
+@router.delete(BASE + "/{import_id}/marking", response_model=ImportOut)
+def clear_marking(import_id: int, db: Session = Depends(get_db)) -> ImportOut:
+    """Back to the marking printed on the paper (or the blueprint's)."""
+    imp = _imp(db, import_id)
+    pi.set_marking(db, imp, None)
+    db.commit()
+    return _full(imp)
+
+
+@router.post(BASE + "/{import_id}/rematch", response_model=ImportOut)
+def rematch(import_id: int, db: Session = Depends(get_db)) -> ImportOut:
+    """Lay out the questions and match the answer key again from what was already read (no AI)."""
+    imp = _imp(db, import_id)
+    if imp.status == m.ImportStatus.EXTRACTING:
+        raise HTTPException(409, "pages are still being read; match the key when that finishes")
+    pi.rebuild_drafts(db, imp)
+    db.commit()
+    return _full(imp)
 
 
 @router.delete(BASE + "/{import_id}/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -189,19 +243,32 @@ def page_image(import_id: int, page_id: int, db: Session = Depends(get_db), stor
 
 
 def _run_extraction(factory: Callable[[], Session], storage: Storage, claude: Optional[Claude], import_id: int,
-                    kinds: Optional[List[m.DocumentKind]], force: bool) -> None:
+                    kinds: Optional[List[m.DocumentKind]], force: bool, failed_only: bool = False) -> None:
     db = factory()
     try:
         imp = pi.get_import(db, import_id)
         docs = [d for d in imp.documents if not kinds or d.kind in kinds]
+        # Without force a run reads only pages never read, failed or read in part, which is
+        # exactly a retry of the failed pages.
+        force = force and not failed_only
+        only = None
         if claude is not None:
-            extraction_progress.set_total(import_id, sum(len(paper_extraction.pages_to_read(d, force)) for d in docs))
+            extraction_progress.set_total(import_id, sum(len(paper_extraction.pages_to_read(d, force, only)) for d in docs))
         kind_label = {m.DocumentKind.QUESTION_PAPER: "question paper", m.DocumentKind.ANSWER_KEY: "answer key"}
 
-        def on_page(page: m.SourcePage) -> None:
-            extraction_progress.page(import_id, f"{kind_label.get(page.document.kind, 'page')} page {page.page_no}")
+        def label(page: m.SourcePage) -> str:
+            return f"{kind_label.get(page.document.kind, 'page')} page {page.page_no}"
 
-        pi.run_extraction(db, storage, claude, imp, kinds=kinds, force=force, on_page=on_page)
+        def on_page(page: m.SourcePage) -> None:
+            extraction_progress.page(import_id, label(page))
+
+        def on_part(page: m.SourcePage, n: int) -> None:
+            extraction_progress.step(import_id, f"Reading {label(page)}, part {n}")
+
+        # Commit after every page: no write transaction stays open while the AI works, so the
+        # rest of the app can keep saving during a long read.
+        pi.run_extraction(db, storage, claude, imp, kinds=kinds, force=force, on_page=on_page,
+                          on_part=on_part, commit=db.commit, only_pages=only)
         imp.issues = [i for i in (imp.issues or []) if i.get("code") != "extraction_interrupted"]
         db.commit()
     except Exception as exc:  # keep the import visible as failed instead of stuck in "extracting"
@@ -243,7 +310,7 @@ def extract(
     except Exception:
         extraction_progress.finish(import_id)
         raise
-    background.add_task(_run_extraction, factory, storage, claude, import_id, body.kinds, body.force)
+    background.add_task(_run_extraction, factory, storage, claude, import_id, body.kinds, body.force, body.failed_only)
     return _full(imp)
 
 

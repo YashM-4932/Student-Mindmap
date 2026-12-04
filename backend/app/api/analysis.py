@@ -34,8 +34,11 @@ def process_sitting(
     """Run the pipeline: rough-work analysis → diagnoses → analytics → memory update."""
     sitting = crud.get_sitting_for(db, student_id, assessment_id)
     claude, blocked = privacy.claude_for(db, student_id, claude)
-    summary = pipeline.process_sitting(db, storage, claude, settings, sitting, force_vision=force_vision)
+    summary = pipeline.process_sitting(db, storage, claude, settings, sitting, force_vision=force_vision,
+                                       ai_blocked=blocked)
     summary["ai_blocked"] = blocked
+    # Kept with the sitting, so the report can say why rough work was not read.
+    sitting.processing = {**(sitting.processing or {}), "ai_blocked": blocked}
     db.commit()
     return summary
 

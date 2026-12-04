@@ -19,3 +19,9 @@ def test_api_paths_are_never_swallowed_by_the_app(client):
     r = client.get("/api/no-such-endpoint")
     assert r.status_code == 404 and r.headers["content-type"].startswith("application/json")
     assert client.get("/api/health").json()["status"] in ("ok", "degraded")
+
+
+def test_missing_assets_are_404_not_the_page(client):
+    """QA BUG-10: an old page asking for a deleted bundle got HTML back."""
+    for path in ("/assets/nonexistent.js", "/assets/x.css", "/favicon-old.png"):
+        assert client.get(path).status_code == 404, path

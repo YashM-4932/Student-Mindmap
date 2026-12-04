@@ -48,12 +48,16 @@ class ClaudeUnavailable(RuntimeError):
     """No usable answer. ``fatal`` means further calls in this run will fail the same way
     (no credentials, bad model, the provider's daily quota spent) and should not be attempted."""
 
-    def __init__(self, reason: str, *, status: str = "error", fatal: bool = False, usage: Optional[Usage] = None):
+    def __init__(self, reason: str, *, status: str = "error", fatal: bool = False, usage: Optional[Usage] = None,
+                 partial: Optional[str] = None):
         super().__init__(reason)
         self.reason = reason
         self.status = status  # error | refused | invalid | truncated
         self.fatal = fatal
         self.usage = usage
+        # The raw (incomplete or invalid) reply text when there was one, so a caller can keep
+        # the complete parts of a cut-off answer (see paper_extraction).
+        self.partial = partial
 
 
 class Claude(Protocol):
@@ -135,13 +139,32 @@ class AnthropicClaude:
         return StructuredResult(resp.parsed_output, usage)
 
 
-def credentials_available(settings: Settings) -> bool:
-    """Credentials for the configured provider: Groq key, or Anthropic key / token / `ant` profile."""
+# The providers served by app.ai.openai_compat, and the settings prefix each one's
+# api_key / model / base_url / max_tokens are read from.
+OPENAI_COMPAT_PROVIDERS = {"groq": "groq", "gemini": "gemini", "openai_compat": "openai_compat"}
+PROVIDER_LABELS = {"anthropic": "Anthropic Claude", "groq": "Groq", "gemini": "Google Gemini",
+                   "openai_compat": "OpenAI-compatible"}
+
+
+def provider_key(settings: Settings, provider: Optional[str] = None) -> str:
+    """The API key stored for `provider` (default: the configured one); "" when none."""
+    provider = provider or settings.llm_provider
+    if provider == "anthropic":
+        return settings.anthropic_api_key
+    return getattr(settings, f"{OPENAI_COMPAT_PROVIDERS[provider]}_api_key", "")
+
+
+def credentials_available(settings: Settings, provider: Optional[str] = None) -> bool:
+    """Credentials for a provider (default: the configured one): its key, or for Anthropic a
+    key / token / `ant` profile. The other OpenAI-compatible provider also needs a base URL."""
     import os
     from pathlib import Path
 
-    if settings.llm_provider == "groq":
-        return bool(settings.groq_api_key)
+    provider = provider or settings.llm_provider
+    if provider == "openai_compat":
+        return bool(settings.openai_compat_api_key and settings.openai_compat_base_url)
+    if provider in OPENAI_COMPAT_PROVIDERS:
+        return bool(provider_key(settings, provider))
     return bool(
         settings.anthropic_api_key
         or os.environ.get("ANTHROPIC_API_KEY")
@@ -151,8 +174,11 @@ def credentials_available(settings: Settings) -> bool:
     )
 
 
-def model_name(settings: Settings) -> str:
-    return settings.groq_model if settings.llm_provider == "groq" else settings.claude_model
+def model_name(settings: Settings, provider: Optional[str] = None) -> str:
+    provider = provider or settings.llm_provider
+    if provider in OPENAI_COMPAT_PROVIDERS:
+        return getattr(settings, f"{OPENAI_COMPAT_PROVIDERS[provider]}_model")
+    return settings.claude_model
 
 
 def build_llm(settings: Settings) -> Optional[Claude]:
@@ -160,11 +186,18 @@ def build_llm(settings: Settings) -> Optional[Claude]:
     if not settings.claude_enabled or not credentials_available(settings):
         return None
     try:
-        if settings.llm_provider == "groq":
+        provider = settings.llm_provider
+        if provider in OPENAI_COMPAT_PROVIDERS:
             from app.ai.openai_compat import OpenAICompatibleLLM
 
-            return OpenAICompatibleLLM(api_key=settings.groq_api_key, model=settings.groq_model,
-                                       base_url=settings.groq_base_url, max_tokens=settings.groq_max_tokens)
+            prefix = OPENAI_COMPAT_PROVIDERS[provider]
+            return OpenAICompatibleLLM(
+                api_key=getattr(settings, f"{prefix}_api_key"), model=getattr(settings, f"{prefix}_model"),
+                base_url=getattr(settings, f"{prefix}_base_url"), max_tokens=getattr(settings, f"{prefix}_max_tokens"),
+                provider=provider,
+                reasoning_effort=settings.gemini_reasoning_effort if provider == "gemini" else None,
+                pages_per_call=settings.gemini_pages_per_call if provider == "gemini" else 1,
+            )
         return AnthropicClaude(settings)
     except Exception as exc:  # pragma: no cover - depends on the environment
         log.info("AI client unavailable: %s", exc)
@@ -173,15 +206,24 @@ def build_llm(settings: Settings) -> Optional[Claude]:
 
 # One AI client per process: each client owns an HTTP connection pool, so building one per
 # request leaked connections. The client is created on first use and closed by `close_llm`
-# (called from the FastAPI lifespan on shutdown). Rebuilt only if the AI settings change.
+# (called from the FastAPI lifespan on shutdown). `get_claude` reads the current settings on
+# every request and rebuilds the client whenever they change (e.g. provider or model switched
+# from the app), so no restart is needed.
 _llm_lock = threading.Lock()
 _llm_cache: Optional[tuple] = None  # (settings key, client or None)
 
 
 def _llm_key(settings: Settings) -> tuple:
-    return (settings.claude_enabled, settings.llm_provider, credentials_available(settings),
-            settings.anthropic_api_key, settings.claude_model, settings.groq_api_key, settings.groq_model,
-            settings.groq_base_url, settings.groq_max_tokens)
+    p = settings.llm_provider
+    extra = ()
+    if p in OPENAI_COMPAT_PROVIDERS:
+        prefix = OPENAI_COMPAT_PROVIDERS[p]
+        extra = tuple(getattr(settings, f"{prefix}_{f}") for f in ("api_key", "model", "base_url", "max_tokens"))
+        if p == "gemini":
+            extra += (settings.gemini_reasoning_effort, settings.gemini_pages_per_call)
+    return (settings.claude_enabled, p, credentials_available(settings),
+            settings.anthropic_api_key, settings.claude_model, settings.claude_effort,
+            settings.claude_max_tokens) + extra
 
 
 def _close_quietly(llm: Optional[Claude]) -> None:

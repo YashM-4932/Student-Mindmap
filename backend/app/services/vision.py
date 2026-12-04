@@ -153,7 +153,9 @@ def analyse_sitting(
     sitting: m.Sitting,
     *,
     force: bool = False,
+    ai_blocked: Optional[str] = None,
 ) -> VisionRunResult:
+    """``ai_blocked`` is why the AI is off for this student (no consent, token cap), when it is."""
     result = VisionRunResult()
     targets = select_targets(sitting, force=force)
     if len(targets) > settings.vision_max_per_sitting:
@@ -163,7 +165,8 @@ def analyse_sitting(
         return result
     if claude is None:
         result.waiting += len(targets)
-        result.errors.append("AI not configured: rough work left for a later run")
+        result.errors.append(f"AI is off for this student ({ai_blocked}): rough work left for a later run"
+                             if ai_blocked else "AI not configured: rough work left for a later run")
         return result
 
     ids = {"student_id": sitting.student_id, "assessment_id": sitting.assessment_id}

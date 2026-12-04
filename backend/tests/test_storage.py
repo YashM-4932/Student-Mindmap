@@ -29,3 +29,18 @@ def test_foreign_uris_are_ignored(tmp_path):
     st = LocalStorage(tmp_path)
     assert not st.owns("https://example.com/a.png") and st.local_path("s3://bucket/a.png") is None
     delete_quietly(st, ["https://example.com/a.png", None, "local://missing.png"])  # no error
+
+
+def test_raw_archive_keeps_the_uploaded_bytes(client, storage):
+    """QA BUG-07: L0 held only the re-serialised payload; CSV originals were lost."""
+    from tests.helpers import add_student, sample
+    import json as _json
+    add_student(client)
+    body = _json.dumps(sample("MOCK_01_S101.json"), indent=3).encode()
+    r = client.post("/api/sittings", content=body, headers={"Content-Type": "application/json"})
+    assert r.status_code == 201, r.text
+    originals = [p for p in storage.root.rglob("*.original.json")]
+    assert len(originals) == 1 and originals[0].read_bytes() == body
+    assert client.delete("/api/students/S101/sittings/MOCK_01").status_code == 204
+    assert not list(storage.root.rglob("*.original.json"))
+

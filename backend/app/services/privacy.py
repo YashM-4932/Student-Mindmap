@@ -24,11 +24,12 @@ from app.ai.claude import Claude
 from app.core.config import Settings, get_settings
 from app.models.types import utcnow
 from app.services.rough_work import sitting_file_uris
-from app.storage import Storage, delete_quietly
+from app.storage import Storage, delete_prefix_quietly, delete_quietly
 
 log = logging.getLogger(__name__)
 
-NO_CONSENT = "AI processing needs recorded consent (POST /api/students/{id}/consent); deterministic analysis only"
+NO_CONSENT = ("consent for AI processing has not been recorded for this student (record it on the Upload "
+              "page); results use the rule-based analysis only")
 OVER_CAP = "monthly AI token cap reached (AI_MONTHLY_TOKEN_CAP={cap}); deterministic analysis only"
 
 
@@ -68,7 +69,14 @@ def delete_student(db: Session, storage: Storage, student_id: str) -> int:
     crud.delete_student(db, student_id)
     db.commit()
     delete_quietly(storage, uris)
+    # The student's own folders too, so no empty folder named after them is left behind.
+    for prefix in STUDENT_PREFIXES:
+        delete_prefix_quietly(storage, prefix.format(student_id=student_id))
     return len(uris)
+
+
+# Storage folders that hold one student's files only (see ingestion.py and rough_work.py).
+STUDENT_PREFIXES = ("raw/sittings/{student_id}", "rough_work/{student_id}")
 
 
 def require_token(authorization: str = Header(default=""), settings: Settings = Depends(get_settings)) -> None:

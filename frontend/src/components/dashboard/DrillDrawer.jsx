@@ -262,9 +262,12 @@ function TimeSection({ d, onQuestion }) {
         <table>
           <tbody>
             <tr><td>Average per attempted question</td><td className="num">{mmss(t.avg_seconds_per_attempted)}</td></tr>
-            <tr><td>On questions you got right</td><td className="num">{mmss(t.on_correct_seconds)}</td></tr>
-            <tr><td>On questions you got wrong</td><td className="num">{mmss(t.on_incorrect_seconds)}</td></tr>
-            <tr><td>On questions you left blank</td><td className="num">{mmss(t.on_unanswered_seconds)}</td></tr>
+            <tr><td>Total time on questions you got right</td><td className="num">{mmss(t.on_correct_seconds)}</td></tr>
+            <tr><td>Total time on questions you got wrong</td><td className="num">{mmss(t.on_incorrect_seconds)}</td></tr>
+            <tr><td>Total time on questions you left blank</td><td className="num">{mmss(t.on_unanswered_seconds)}</td></tr>
+            {t.total_active_seconds != null ? (
+              <tr><td>Total time on all questions</td><td className="num">{mmss(t.total_active_seconds)}</td></tr>
+            ) : null}
           </tbody>
         </table>
       </div>

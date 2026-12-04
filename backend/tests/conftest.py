@@ -7,7 +7,13 @@ from pathlib import Path
 
 # Hermetic tests: environment variables outrank .env, so the developer's real AI keys are never
 # read and no test can reach a real AI API. Must run before any app module is imported.
-os.environ.update({"LLM_PROVIDER": "anthropic", "GROQ_API_KEY": "", "ANTHROPIC_API_KEY": "", "API_AUTH_TOKEN": ""})
+# AI tuning variables in the developer's shell (CLAUDE_EFFORT=high, GROQ_MAX_TOKENS ...) would
+# change the settings the tests assert on, so they are cleared too.
+for _name in list(os.environ):
+    if _name.upper().startswith(("CLAUDE_", "ANTHROPIC_", "GROQ_", "GEMINI_", "OPENAI_COMPAT_", "LLM_")):
+        del os.environ[_name]
+os.environ.update({"LLM_PROVIDER": "anthropic", "GROQ_API_KEY": "", "ANTHROPIC_API_KEY": "", "API_AUTH_TOKEN": "",
+                   "GEMINI_API_KEY": "", "OPENAI_COMPAT_API_KEY": "", "OPENAI_COMPAT_BASE_URL": ""})
 
 # Point the app's default database and storage at a throw-away folder. app.db builds its engine
 # at import time from DATABASE_URL, so without this the test run opens (and on a fresh checkout

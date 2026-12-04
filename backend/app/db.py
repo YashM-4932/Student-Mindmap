@@ -37,6 +37,7 @@ class Base(DeclarativeBase):
 
 
 POSTGRES_CONNECT_TIMEOUT_SECONDS = 10
+SQLITE_BUSY_TIMEOUT_SECONDS = 30
 
 
 def make_engine(url: str) -> Engine:
@@ -51,15 +52,25 @@ def make_engine(url: str) -> Engine:
     else:
         engine = create_engine(
             url,
-            connect_args={"check_same_thread": False} if is_sqlite else {},
+            # timeout: wait up to this long for another writer instead of failing at once
+            # with "database is locked".
+            connect_args={"check_same_thread": False, "timeout": SQLITE_BUSY_TIMEOUT_SECONDS} if is_sqlite else {},
             pool_pre_ping=not is_sqlite,
         )
     if is_sqlite:
-        # SQLite ignores foreign keys unless asked; keep behaviour close to Postgres.
+        on_disk = ":memory:" not in url and url.rstrip("/") not in ("sqlite:", "sqlite://")
+
         @event.listens_for(engine, "connect")
-        def _fk_on(dbapi_conn, _record):  # pragma: no cover - trivial
+        def _sqlite_pragmas(dbapi_conn, _record):  # pragma: no cover - trivial
             cur = dbapi_conn.cursor()
+            # SQLite ignores foreign keys unless asked; keep behaviour close to Postgres.
             cur.execute("PRAGMA foreign_keys=ON")
+            cur.execute(f"PRAGMA busy_timeout={SQLITE_BUSY_TIMEOUT_SECONDS * 1000}")
+            if on_disk:
+                # WAL: readers never block the writer and the writer never blocks readers, so a
+                # long background job (reading paper pages) can't lock everyone else out.
+                cur.execute("PRAGMA journal_mode=WAL")
+                cur.execute("PRAGMA synchronous=NORMAL")
             cur.close()
 
     return engine

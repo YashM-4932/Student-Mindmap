@@ -105,3 +105,68 @@ def test_feedback_processes_the_sitting_first(client):
     client.post("/api/sittings", json=sample("MOCK_01_S101.json"))
     r = client.post(f"/api/students/{SID}/sittings/MOCK_01/feedback")
     assert r.status_code == 200 and r.json()["report"]["metrics"]["score"]["max_marks"] == 300
+
+
+def _perfect_topic(ctx):
+    for t in ctx["blocks"]["tested_topics"]:
+        c = t["this_test"]
+        if c["questions"] and c["answered"] == c["questions"] == c["correct"]:
+            return t["topic"].split("/")[-1]
+    pytest.skip("no fully correct topic in this sitting")
+
+
+def test_fully_correct_topic_is_never_called_weak(client, two_mocks):
+    topic = _perfect_topic(two_mocks)
+    bad = good_answer(two_mocks)
+    bad["next_steps"] = [f"Revise {topic}; it is a weak area."]
+    fake = FakeClaude(lambda model, content, n: bad if n == 1 else good_answer(two_mocks))
+    use(fake)
+    body = client.post(URL).json()
+    assert body["source"] == "ai" and len(fake.calls) == 2
+    assert any(topic in i and "answered correctly" in i for i in body["validation"]["attempts"][0]["issues"])
+    assert "answered correctly" in fake.texts(1)
+
+
+def test_template_never_lists_a_fully_correct_topic_as_weak(client, two_mocks):
+    topic = _perfect_topic(two_mocks)
+    report = client.post(URL).json()["report"]
+    assert not any(topic in s for s in report["next_steps"])
+
+
+def test_raw_decimals_are_shown_as_percentages_and_whole_marks(client, two_mocks):
+    ans = good_answer(two_mocks)
+    score = two_mocks["blocks"]["assessment"]["score"]
+    acc = next(v["accuracy"] for v in two_mocks["blocks"]["assessment"]["subjects"].values() if v["accuracy"])
+    ans["summary"] = f"You scored {float(score['marks'])} with accuracy {acc}."
+    use(FakeClaude(lambda *_: ans))
+    body = client.post(URL).json()
+    assert body["source"] == "ai", body["validation"]
+    summary = body["report"]["summary"]
+    assert f"{round(acc * 100)}%" in summary and f"{float(score['marks'])}" not in summary or score["marks"] % 1
+
+
+def test_grounding_checks_on_a_small_context():
+    from app.services.context_builder import Context
+    from app.services.feedback import FeedbackOutput, grounding_issues
+    ctx = Context(blocks={
+        "tested_topics": [{"topic": "Physics/Mechanics", "this_test": {"questions": 2, "answered": 2, "correct": 2}},
+                          {"topic": "Physics/Optics", "this_test": {"questions": 2, "answered": 2, "correct": 1}}],
+        "problem_attempts": [{"question_id": "Q01", "outcome": "correct"}, {"question_id": "Q02", "outcome": "wrong"}],
+    })
+    good = FeedbackOutput(summary="Mechanics went well; revise Optics.", next_steps=["Revise Optics."], findings=[
+        {"type": "conceptual_gap", "question_ids": ["Q02"], "insight_ids": [], "finding": "Wrong lens formula in Optics.",
+         "recommendation": "Revise lens sign conventions."}])
+    assert grounding_issues(good, ctx) == []
+    bad = FeedbackOutput(summary="Mechanics is a weak area.", next_steps=["Revise Mechanics."], findings=[
+        {"type": "conceptual_gap", "question_ids": ["Q01"], "insight_ids": [], "finding": "Gap in Mechanics.",
+         "recommendation": "Redo it."}])
+    issues = grounding_issues(bad, ctx)
+    assert any("Q01" in i for i in issues) and sum("Mechanics" in i for i in issues) == 3
+
+
+def test_tidy_numbers():
+    from app.services.wording import tidy_numbers
+    assert tidy_numbers("accuracy 0.779 and 197.0 marks") == "accuracy 78% and 197 marks"
+    assert tidy_numbers("took 0.5 s, version 1.0.2, 12.5 marks, 45%") == "took 0.5 s, version 1.0.2, 12.5 marks, 45%"
+    assert tidy_numbers("") == ""
+    assert tidy_numbers("Accuracy was 0.875. You scored 161.0.") == "Accuracy was 88%. You scored 161."

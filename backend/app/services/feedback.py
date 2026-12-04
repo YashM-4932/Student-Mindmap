@@ -26,6 +26,7 @@ from app.ai import ledger
 from app.ai.claude import Claude, ClaudeUnavailable
 from app.core.config import Settings
 from app.services.context_builder import Context, build_feedback_context, prompt_overhead
+from app.services.wording import tidy_numbers
 
 FindingType = Literal[
     "conceptual_gap", "computational_slip", "method_inefficiency", "time_management",
@@ -62,10 +63,15 @@ Use ONLY the facts in the context JSON you are given.
    context (marks, accuracy, seconds, counts). Never write approximations such as "over 500
    seconds" or ratios such as "2x the time", and never state a subject's or section's maximum
    marks unless that exact figure is in the context. When unsure, describe it in words.
+   Write accuracy and mastery as percentages (0.78 is "78%") and whole marks without decimals
+   (197.0 is "197"); never show a raw fraction such as 0.779 to the student.
 3. Cover, where the evidence supports it: conceptual mistakes, calculation slips, inefficient
    approaches, time management and positive patterns. Leave a category out rather than speculate.
 4. tested_topics lists every topic in this test with the student's mastery so far; profile.weak_topics
-   are weak topics this test did not cover. Prefer what this test showed.
+   are weak topics this test did not cover. Prefer what this test showed: this_test gives the
+   questions, answered and correct counts per topic. Never call a topic weak, a gap or something
+   to revise when every question in it was answered correctly in this test, and never cite a
+   correctly answered question as a conceptual gap, calculation slip or submission error.
    Recommendations must be specific to this student: what to practise and what to do
    differently in the next exam. When potential_time_savings names a better_approach for a
    question, say which method to use instead (by that name, in plain words).
@@ -204,6 +210,73 @@ def validate(out: FeedbackOutput, ctx: Context) -> List[str]:
             if _fmt(float(n)) not in allowed:
                 issues.append(f"number {n} does not appear in the context: \"{text[:80]}\"")
         issues += time_issues(text, secs, mins, "context")
+    issues += grounding_issues(out, ctx)
+    return issues
+
+
+# Finding types that say something went wrong with the cited questions.
+_FAULT_TYPES = ("conceptual_gap", "computational_slip", "submission_error")
+_NEGATIVE_TYPES = _FAULT_TYPES + ("approach_thrashing", "risky_guess")
+_WEAK_WORDS = re.compile(r"\b(weak\w*|revis\w*|gaps?|struggl\w*|work on|brush up|shaky)\b", re.I)
+
+
+def _outcomes(ctx: Context) -> Dict[str, str]:
+    """question_id → correct | wrong | blank, from every block that states it."""
+    found: Dict[str, str] = {}
+
+    def walk(o) -> None:
+        if isinstance(o, dict):
+            if isinstance(o.get("question_id"), str) and o.get("outcome") in ("correct", "wrong", "blank"):
+                found.setdefault(o["question_id"], o["outcome"])
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+
+    walk(ctx.blocks)
+    return found
+
+
+def perfect_topics(ctx: Context) -> List[str]:
+    """Names of the topics where every question of this test was answered and correct."""
+    names = []
+    for t in ctx.blocks.get("tested_topics", []):
+        c = t.get("this_test") or {}
+        if c.get("questions") and c.get("answered") == c["questions"] and c.get("correct") == c["questions"]:
+            names.append(t["topic"].split("/")[-1].strip())
+    return [n for n in names if len(n) > 3]
+
+
+def _sentences(text: str) -> List[str]:
+    return [s for s in re.split(r"(?<=[.!?;])\s+", text) if s.strip()]
+
+
+def grounding_issues(out: FeedbackOutput, ctx: Context) -> List[str]:
+    """Claims that contradict this test: a fully correct topic called weak, or a correctly answered
+    question cited as a mistake."""
+    issues: List[str] = []
+    outcomes = _outcomes(ctx)
+    perfect = perfect_topics(ctx)
+
+    def mentions(text: str) -> List[str]:
+        return [n for n in perfect if re.search(rf"\b{re.escape(n)}\b", text, re.I)]
+
+    for i, f in enumerate(out.findings, start=1):
+        if f.type in _FAULT_TYPES:
+            right = [q for q in f.question_ids if outcomes.get(q) == "correct"]
+            if right:
+                issues.append(f"finding {i} ({f.type}) cites {right}, answered correctly in this test")
+        if f.type in _NEGATIVE_TYPES:
+            for n in mentions(f.finding + " " + f.recommendation):
+                issues.append(f"finding {i} ({f.type}) is about {n}, but every {n} question in this test "
+                              "was answered correctly")
+    for text in [out.summary, *out.next_steps]:
+        for sentence in _sentences(text):
+            if _WEAK_WORDS.search(sentence):
+                for n in mentions(sentence):
+                    issues.append(f"calls {n} weak or something to revise, but every {n} question in this test "
+                                  f"was answered correctly: \"{sentence[:80]}\"")
     return issues
 
 
@@ -246,7 +319,10 @@ def assemble(out: FeedbackOutput, ctx: Context) -> dict:
             if better:
                 item["better_approaches"] = better
         findings.append(item)
-    return {"summary": out.summary, "metrics": _metrics(ctx), "findings": findings, "next_steps": out.next_steps}
+    for item in findings:
+        item["finding"], item["recommendation"] = tidy_numbers(item["finding"]), tidy_numbers(item["recommendation"])
+    return {"summary": tidy_numbers(out.summary), "metrics": _metrics(ctx), "findings": findings,
+            "next_steps": [tidy_numbers(s) for s in out.next_steps]}
 
 
 TEMPLATES = {
@@ -312,9 +388,11 @@ def template_report(ctx: Context) -> dict:
                        "recommendation": f"Start with {best[0]} to bank marks early."})
 
     # Weak topics from this test first (practice where the student just lost marks), then others.
+    # A topic answered fully correctly in this test is never listed as weak, whatever its history.
+    perfect = set(perfect_topics(ctx))
     tested = [t for t in ctx.blocks.get("tested_topics", []) if t["mastery"] is not None and t["mastery"] < 0.5]
     others = ctx.blocks.get("profile", {}).get("weak_topics", [])
-    weak = [t["topic"].split("/")[-1] for t in (tested + others)[:3]]
+    weak = [n for n in (t["topic"].split("/")[-1].strip() for t in tested + others) if n not in perfect][:3]
     out = FeedbackOutput(
         summary=(f"You scored {_fmt(a['score']['marks'])} out of {_fmt(a['score']['max_marks'])}, answering "
                  f"{a['score']['attempted']} questions with {a['score']['correct']} correct."),

@@ -32,7 +32,7 @@ from app.data.concepts import find_subtopic
 from app.models.types import utcnow
 from app.schemas.assessment import _normalize_answer
 from app.services import grading, paper_extraction, paper_pages
-from app.services.paper_text import UNREADABLE, normalize_units, scrub_placeholders
+from app.services.paper_text import UNREADABLE, clean_model_text, normalize_units, scrub_placeholders
 from app.storage import Storage, object_size
 
 log = logging.getLogger(__name__)
@@ -69,7 +69,8 @@ def _issue(code: str, message: str, blocker: bool = False, field_name: Optional[
 # ------------------------------------------------------------------------------ create / upload
 
 
-def create_import(db: Session, assessment_id: str, title: Optional[str], blueprint: s.Blueprint) -> m.PaperImport:
+def create_import(db: Session, assessment_id: str, title: Optional[str], blueprint: s.Blueprint,
+                  mode: str = "fixed") -> m.PaperImport:
     active = db.scalar(
         select(m.PaperImport).where(
             m.PaperImport.assessment_id == assessment_id, m.PaperImport.status != m.ImportStatus.PUBLISHED
@@ -78,15 +79,33 @@ def create_import(db: Session, assessment_id: str, title: Optional[str], bluepri
     if active is not None:
         raise crud.Conflict(f"an unpublished import for {assessment_id} already exists (id {active.id})")
     paper = db.get(m.Assessment, assessment_id)
-    if paper is not None and paper.blueprint != blueprint.model_dump(mode="json"):
-        raise crud.Conflict(f"{assessment_id} already exists with a different blueprint")
+    if paper is not None:
+        if mode == "from_paper":  # a correction import for a published paper keeps its sections
+            blueprint, mode = s.Blueprint.model_validate(paper.blueprint), "fixed"
+        elif paper.blueprint != blueprint.model_dump(mode="json"):
+            raise crud.Conflict(f"{assessment_id} already exists with a different blueprint")
     imp = m.PaperImport(
         assessment_id=assessment_id, title=title, blueprint=blueprint.model_dump(mode="json"),
-        status=m.ImportStatus.DRAFT, issues=[], progress={},
+        blueprint_mode=mode, status=m.ImportStatus.DRAFT, issues=[], progress={},
     )
     db.add(imp)
     db.flush()
     return imp
+
+
+def set_blueprint_mode(db: Session, imp: m.PaperImport, mode: str, blueprint: Optional[s.Blueprint] = None) -> None:
+    """Switch between the paper's own sections ("from_paper") and a fixed blueprint, then
+    re-lay the drafts. Teacher edits follow their printed question."""
+    if imp.status == m.ImportStatus.EXTRACTING:
+        raise crud.Conflict("pages are still being read; change the layout when that finishes")
+    if imp.status == m.ImportStatus.PUBLISHED or db.get(m.Assessment, imp.assessment_id) is not None:
+        raise crud.Conflict("this paper is already published; its sections can no longer change")
+    if mode not in ("fixed", "from_paper"):
+        raise crud.Conflict(f"unknown blueprint mode {mode!r}")
+    imp.blueprint_mode = mode
+    if blueprint is not None:
+        imp.blueprint = blueprint.model_dump(mode="json")
+    rebuild_drafts(db, imp)
 
 
 def get_import(db: Session, import_id: int) -> m.PaperImport:
@@ -220,20 +239,35 @@ def run_extraction(
     db: Session, storage: Storage, claude: Optional[Claude], imp: m.PaperImport,
     kinds: Optional[List[m.DocumentKind]] = None, force: bool = False,
     on_page: Optional[Callable[[m.SourcePage], None]] = None,
+    on_part: Optional[Callable[[m.SourcePage, int], None]] = None,
+    commit: Optional[Callable[[], None]] = None,
+    only_pages: Optional[List[int]] = None,
 ) -> dict:
+    """Reads the pages, then rebuilds the drafts. ``commit`` (the background run passes
+    ``db.commit``) is called after every page so the database is never locked while the AI
+    works; ``only_pages`` limits the run to those page ids (retrying failed pages)."""
+    save = commit or db.flush
     imp.status = m.ImportStatus.EXTRACTING
-    db.flush()
+    save()
     summary: Dict[str, dict] = {}
     for doc in imp.documents:
         if kinds and doc.kind not in kinds:
             continue
+        if only_pages is not None and not any(p.id in only_pages for p in doc.pages):
+            continue
         doc.status = m.DocumentStatus.EXTRACTING
-        r = paper_extraction.extract_document(db, storage, claude, doc, force=force, on_page=on_page)
+        r = paper_extraction.extract_document(db, storage, claude, doc, force=force, on_page=on_page,
+                                              on_part=on_part, commit=commit, only_pages=only_pages)
+        failed = [p for p in doc.pages if p.error]
         if r.pages_done or not r.waiting:
-            doc.status = m.DocumentStatus.EXTRACTED if not r.pages_failed else m.DocumentStatus.FAILED
+            doc.status = m.DocumentStatus.EXTRACTED if not failed else m.DocumentStatus.FAILED
         else:
             doc.status = m.DocumentStatus.UPLOADED
-        doc.error = "; ".join(r.errors) or None
+        notes = list(r.errors)
+        if failed:
+            notes.insert(0, f"{len(failed)} of {len(doc.pages)} page(s) not fully read: pages "
+                            + ", ".join(str(p.page_no) for p in failed))
+        doc.error = "; ".join(notes) or None
         summary[str(doc.id)] = r.as_dict()
     rebuild_drafts(db, imp)
     imp.status = m.ImportStatus.NEEDS_REVIEW
@@ -261,11 +295,86 @@ class _Item:
     unclear: List[str]
     provenance: List[dict] = field(default_factory=list)
     diagrams: List[dict] = field(default_factory=list)
+    section_label: Optional[str] = None  # the section heading printed above it, e.g. "PHY_B"
+    group: int = 0  # index of its printed section (a run of questions under one heading/numbering)
+
+
+_NUM = re.compile(r"\d+")
+
+
+def _num(x: Optional[str]) -> Optional[int]:
+    if not x:
+        return None
+    mt = _NUM.search(str(x))
+    return int(mt.group()) if mt else None
+
+
+# "PHY_B (5 questions)", "Section A - 20 Questions", "MATH_A: 20 Qs" → the heading without its count.
+_LABEL_COUNT = re.compile(r"\s*[(\[\-\u2013\u2014:,]*\s*\d+\s*(?:questions?|qs?\.?|marks?)\b.*$", re.I)
+
+
+def clean_label(x: Optional[str]) -> Optional[str]:
+    """A printed section heading without the question/mark count printed after it."""
+    if not x:
+        return None
+    out = _LABEL_COUNT.sub("", str(x))
+    if out.count("(") > out.count(")"):  # "Part II (Numerical, 5 questions)" → "Part II"
+        out = out[: out.rfind("(")]
+    out = out.strip(" -:()[],\u2013\u2014")
+    return out or str(x).strip() or None
+
+
+def _norm_label(x: Optional[str]) -> str:
+    return re.sub(r"[^a-z0-9]", "", (x or "").lower())
+
+
+_SUBJECT_HINTS = (("phy", "Physics"), ("chem", "Chemistry"), ("math", "Mathematics"), ("maths", "Mathematics"))
+
+
+def subject_from_label(label: Optional[str]) -> Optional[str]:
+    """'PHY_B' / 'Chemistry Part II' / 'MATH_A' → the subject it names, if any."""
+    low = (label or "").lower()
+    for hint, subject in _SUBJECT_HINTS:
+        if hint in low:
+            return subject
+    return None
+
+
+class _Grouper:
+    """Splits a stream of printed items into sections: a new section starts at a new printed
+    heading, a change of subject, or when the numbering goes back (restarts at 1)."""
+
+    def __init__(self) -> None:
+        self.group = -1
+        self.label: Optional[str] = None
+        self.subject: Optional[str] = None
+        self.qtype: Optional[str] = None
+        self.prev_num: Optional[int] = None
+
+    def place(self, label: Optional[str], subject: Optional[str], number: Optional[int],
+              qtype: Optional[str] = None) -> Tuple[int, Optional[str], Optional[str]]:
+        new_label = bool(label) and _norm_label(label) != _norm_label(self.label)
+        new_subject = bool(subject) and bool(self.subject) and subject != self.subject
+        restart = number is not None and self.prev_num is not None and number <= self.prev_num
+        # Unlabelled papers: MCQs then numericals of one subject are two sections (JEE A / B).
+        new_type = not label and not self.label and bool(qtype) and bool(self.qtype) and qtype != self.qtype
+        if self.group < 0 or new_label or new_subject or restart or new_type:
+            self.group += 1
+            self.label = label or None
+            self.subject = subject or subject_from_label(self.label)
+            self.qtype = qtype
+        else:
+            self.subject = self.subject or subject
+            self.qtype = self.qtype or qtype
+        if number is not None:
+            self.prev_num = number
+        return self.group, self.label, self.subject
 
 
 def _stitch(imp: m.PaperImport) -> List[_Item]:
     items: List[_Item] = []
     last_subject: Optional[str] = None
+    grouper = _Grouper()
     for doc in imp.documents:
         if doc.kind != m.DocumentKind.QUESTION_PAPER:
             continue
@@ -294,9 +403,13 @@ def _stitch(imp: m.PaperImport) -> List[_Item]:
                     prev.diagrams += diag
                     prev.qtype = prev.qtype or q.get("question_type")
                     continue
-                subject = q.get("subject") or last_subject
-                if q.get("subject"):
-                    last_subject = q["subject"]
+                label = clean_label(q.get("section"))
+                subject = q.get("subject") or subject_from_label(label)
+                group, glabel, gsubject = grouper.place(label, subject, _num(q.get("printed_number")),
+                                                        q.get("question_type"))
+                subject = subject or gsubject or last_subject
+                if subject:
+                    last_subject = subject
                 items.append(
                     _Item(
                         printed_number=q.get("printed_number"), subject=subject, qtype=q.get("question_type"),
@@ -304,102 +417,295 @@ def _stitch(imp: m.PaperImport) -> List[_Item]:
                         has_diagram=bool(q.get("has_diagram")), printed_difficulty=q.get("printed_difficulty"),
                         subtopic=q.get("subtopic"), confidence=float(q.get("confidence", 0)),
                         unclear=list(q.get("unclear") or []), provenance=[prov], diagrams=diag,
+                        section_label=glabel, group=group,
                     )
                 )
     return items
 
 
-def _assign_slots(items: List[_Item], bp: s.Blueprint) -> Tuple[List[Tuple[_Item, Optional[s.Section], Optional[int]]], List[dict]]:
-    """Map stitched questions, in paper order, onto blueprint slots. Slot n → question id Qnn."""
-    sections = bp.sections
-    starts, total = [], 0
-    for sec in sections:
-        starts.append(total)
-        total += sec.num_questions
-    used = [0] * len(sections)
-    cur = 0
-    out, issues = [], []
-    for it in items:
-        # Advance when the section is full, or the question clearly belongs to a later section.
-        def fits(i: int) -> bool:
-            sec = sections[i]
-            if used[i] >= sec.num_questions:
-                return False
-            if it.subject and sec.subject.value != it.subject:
-                return False
-            if it.qtype and sec.question_type.value != it.qtype:
-                return False
-            return True
+@dataclass
+class _Group:
+    index: int
+    label: Optional[str]
+    subject: Optional[str]
+    items: List[_Item]
 
-        target = next((i for i in range(cur, len(sections)) if fits(i)), None)
-        if target is None:  # loosen: ignore the type hint, then the subject hint
-            target = next(
-                (i for i in range(cur, len(sections)) if used[i] < sections[i].num_questions
-                 and (not it.subject or sections[i].subject.value == it.subject)), None)
-        if target is None:
-            target = next((i for i in range(cur, len(sections)) if used[i] < sections[i].num_questions), None)
-        if target is None:
-            out.append((it, None, None))
-            issues.append(_issue("extra_question", f"question {it.printed_number or '?'} does not fit the blueprint", True))
+    @property
+    def numbers(self) -> List[int]:
+        return [n for n in (_num(i.printed_number) for i in self.items) if n is not None]
+
+    @property
+    def qtype(self) -> Optional[str]:
+        types = [i.qtype for i in self.items if i.qtype]
+        return max(set(types), key=types.count) if types else None
+
+    def describe(self) -> str:
+        name = self.label or self.subject or f"section {self.index + 1}"
+        return f"{name} ({len(self.items)})"
+
+
+def _groups(items: List[_Item]) -> List[_Group]:
+    out: List[_Group] = []
+    for it in items:
+        if not out or out[-1].index != it.group:
+            out.append(_Group(it.group, it.section_label, it.subject, []))
+        g = out[-1]
+        g.items.append(it)
+        if not g.subject and it.subject:
+            g.subject = it.subject
+    return out
+
+
+def _base_number(first: Optional[int], start: int, size: int) -> int:
+    """The printed number of a section's first slot: 1 when numbering restarts per section,
+    start+1 when it runs on through the whole paper, else the first number printed."""
+    if first is None:
+        return 1
+    for base in (1, start + 1):
+        if 0 <= first - base < size:
+            return base
+    return first
+
+
+def _section_for(g: _Group, bp: s.Blueprint, taken: set) -> Optional[s.Section]:
+    """Blueprint section for one printed section: its printed heading if that is a section id,
+    else the next free section of the same subject (and type, when known)."""
+    if g.label:
+        hit = next((sec for sec in bp.sections if _norm_label(sec.section_id) == _norm_label(g.label)), None)
+        if hit is not None:
+            return hit
+    free = [sec for sec in bp.sections if sec.section_id not in taken]
+    for want_type in (True, False):
+        for sec in free:
+            if g.subject and sec.subject.value != g.subject:
+                continue
+            if want_type and g.qtype and sec.question_type.value != g.qtype:
+                continue
+            return sec
+    return None
+
+
+def _assign_slots(items: List[_Item], bp: s.Blueprint) -> Tuple[List[Tuple[_Item, Optional[s.Section], Optional[int]]], List[dict]]:
+    """Map stitched questions onto blueprint slots. Slot n → question id Qnn.
+
+    Each printed section (heading / numbering run) goes to one blueprint section, and each
+    question to the slot of its printed number, so a paper numbered 1-5, 1-20, 1-5 ... lands in
+    the right places, numbers are never shifted to fill a gap, and two questions never share a
+    slot. Anything that does not fit is reported, never dropped."""
+    starts: Dict[str, int] = {}
+    total = 0
+    for sec in bp.sections:
+        starts[sec.section_id] = total
+        total += sec.num_questions
+    placed: Dict[str, Dict[int, _Item]] = {sec.section_id: {} for sec in bp.sections}
+    where: Dict[int, Tuple[Optional[s.Section], Optional[int]]] = {}
+    issues: List[dict] = []
+    taken: set = set()
+    for g in _groups(items):
+        sec = _section_for(g, bp, taken)
+        if sec is None:
+            for it in g.items:
+                where[id(it)] = (None, None)
+            issues.append(_issue("extra_question", f"{g.describe()} questions: no section of the blueprint is "
+                                 "left for them; use the paper's own sections", True))
             continue
-        for skipped in range(cur, target):
-            if used[skipped] < sections[skipped].num_questions:
-                issues.append(_issue(
-                    "section_short",
-                    f"section {sections[skipped].section_id} has {used[skipped]} of "
-                    f"{sections[skipped].num_questions} questions",
-                ))
-        cur = target
-        used[target] += 1
-        out.append((it, sections[target], starts[target] + used[target]))
-    for i in range(cur, len(sections)):
-        if used[i] < sections[i].num_questions and (used[i] or i > cur):
-            issues.append(_issue(
-                "section_short",
-                f"section {sections[i].section_id} has {used[i]} of {sections[i].num_questions} questions",
-            ))
+        taken.add(sec.section_id)
+        slots = placed[sec.section_id]
+        nums = g.numbers
+        base = _base_number(nums[0] if nums else None, starts[sec.section_id], sec.num_questions)
+        cursor = -1
+        for it in g.items:
+            n = _num(it.printed_number)
+            idx = n - base if n is not None else None
+            if idx is None or not (0 <= idx < sec.num_questions) or idx in slots:
+                why = ("has no printed number" if n is None else
+                       f"printed number {n} is already used in {sec.section_id}" if idx is not None and idx in slots else
+                       f"printed number {n} is outside {sec.section_id} (1-{sec.num_questions})")
+                idx = next((i for i in range(cursor + 1, sec.num_questions) if i not in slots),
+                           next((i for i in range(sec.num_questions) if i not in slots), None))
+                if idx is None:
+                    where[id(it)] = (None, None)
+                    issues.append(_issue("extra_question", f"{g.describe()}: question {it.printed_number or '?'} "
+                                         f"does not fit; {sec.section_id} is full", True))
+                    continue
+                issues.append(_issue("number_clash", f"{g.describe()}: question {it.printed_number or '?'} {why}; "
+                                     f"placed as {sec.section_id} question {idx + 1}, check it"))
+            slots[idx] = it
+            cursor = idx
+            where[id(it)] = (sec, starts[sec.section_id] + idx + 1)
+        if g.qtype and g.qtype != sec.question_type.value:
+            issues.append(_issue("type_mismatch_section", f"{g.describe()}: the paper has {g.qtype} questions "
+                                 f"but blueprint section {sec.section_id} is {sec.question_type.value}"))
+    for sec in bp.sections:
+        slots = placed[sec.section_id]
+        if not slots:
+            if sec.section_id in taken or any(placed[x.section_id] for x in bp.sections):
+                issues.append(_issue("section_short", f"section {sec.section_id} has 0 of {sec.num_questions} questions"))
+            continue
+        top = max(slots)
+        missing = [i + 1 for i in range(top) if i not in slots]
+        if missing:
+            issues.append(_issue("missing_numbers", f"section {sec.section_id}: question(s) "
+                                 f"{', '.join(map(str, missing))} were not found on any page; read the pages "
+                                 "again or check the scan"))
+        if len(slots) < sec.num_questions:
+            issues.append(_issue("section_short", f"section {sec.section_id} has {len(slots)} of {sec.num_questions} questions"))
+    out = [(it, *where.get(id(it), (None, None))) for it in items]
     return out, issues
 
 
+def paper_blueprint(items: List[_Item], base: s.Blueprint) -> Optional[s.Blueprint]:
+    """A blueprint with the paper's own printed sections (heading, subject, type, size), for
+    papers that do not follow the JEE Main layout. None when nothing has been read yet."""
+    groups = _groups(items)
+    if not groups:
+        return None
+    marking = base.sections[0].marking.model_dump()
+    sections, used, last_subject = [], set(), None
+    for g in groups:
+        subject = g.subject or last_subject or "Physics"
+        last_subject = subject
+        qtype = g.qtype or "mcq_single"
+        nums = g.numbers
+        first = nums[0] if nums else None
+        start = sum(x["num_questions"] for x in sections)
+        # numbering runs on through the paper (CHEM 26-50) or restarts at 1 in each section
+        b = start + 1 if (first and start and first >= start + 1) else 1
+        size = max(len(g.items), (max(nums) - b + 1) if nums else 0)
+        sid = re.sub(r"[^A-Za-z0-9_\-]", "_", (g.label or "").strip()).strip("_")[:40]
+        if not sid or sid in used or len(sid) > 40:
+            code = {"Physics": "PHY", "Chemistry": "CHEM", "Mathematics": "MATH"}[subject]
+            k = 1
+            while f"{code}_{k}" in used:
+                k += 1
+            sid = f"{code}_{k}"
+        used.add(sid)
+        sections.append({"section_id": sid, "subject": subject, "question_type": qtype,
+                         "num_questions": max(1, size), "max_attempts": None, "marking": marking})
+    data = base.model_dump(mode="json")
+    data["sections"] = sections
+    return s.Blueprint.model_validate(data)
+
+
+def layout_summary(items: List[_Item]) -> List[dict]:
+    """The printed sections as read: heading, subject, question count, first/last number."""
+    return [{"label": g.label, "subject": g.subject, "questions": len(g.items),
+             "first": (g.numbers or [None])[0], "last": (g.numbers or [None])[-1], "type": g.qtype}
+            for g in _groups(items)]
+
+
 def _key_entries(imp: m.PaperImport) -> List[Tuple[dict, int]]:
+    """Answer-key entries in key order, each tagged with its printed section (``_group``)."""
     entries = []
+    grouper = _Grouper()
     for doc in imp.documents:
         if doc.kind != m.DocumentKind.ANSWER_KEY:
             continue
         for page in doc.pages:
             for e in (page.extraction or {}).get("entries", []):
-                entries.append((e, page.id))
+                section = clean_label(e.get("section"))
+                subject = e.get("subject") or subject_from_label(section)
+                group, label, gsubject = grouper.place(section, subject, _num(e.get("printed_number")))
+                entries.append(({**e, "_group": group, "_label": label, "_subject": subject or gsubject}, page.id))
     return entries
 
 
-_NUM = re.compile(r"\d+")
-
-
-def _num(x: Optional[str]) -> Optional[int]:
-    if not x:
+def _segments_by_numbering(entries: List[Tuple[dict, int]], d_groups: Dict[int, List[m.QuestionDraft]],
+                           d_order: List[int]) -> Optional[Dict[int, int]]:
+    """Split the key where its numbering goes back (1-20, then 1-5, ...). When that gives as many
+    sections as the paper has, and each one's numbers all exist in the paper section at the same
+    position, return {id(entry): paper group}; otherwise None."""
+    if len(d_order) < 2:
         return None
-    mt = _NUM.search(x)
-    return int(mt.group()) if mt else None
+    segments: List[List[dict]] = [[]]
+    prev: Optional[int] = None
+    for e, _ in entries:
+        n = _num(e.get("printed_number"))
+        if n is None:
+            return None
+        if prev is not None and n <= prev:
+            segments.append([])
+        segments[-1].append(e)
+        prev = n
+    if len(segments) != len(d_order):
+        return None
+    out: Dict[int, int] = {}
+    for seg, gi in zip(segments, d_order):
+        have = {_num(d.printed_number) for d in d_groups[gi]}
+        if not all(_num(e.get("printed_number")) in have for e in seg):
+            return None
+        out.update({id(e): gi for e in seg})
+    return out
 
 
 def _match_key(drafts: List[m.QuestionDraft], entries: List[Tuple[dict, int]]) -> Tuple[Dict[int, Tuple[dict, int]], List[dict]]:
-    """Map key entries to drafts: by (subject, printed number) when the key restarts numbering per
-    subject, else by printed number, else by slot number."""
+    """Map key entries to drafts. Both sides are split into printed sections; a key section goes
+    to the paper section with the same heading, else the one in the same position (same
+    subject), and inside it each entry to the question with the same printed number."""
     issues: List[dict] = []
+    d_groups: Dict[int, List[m.QuestionDraft]] = {}
+    d_label: Dict[int, Optional[str]] = {}
+    d_subject: Dict[int, Optional[str]] = {}
+    for d in drafts:
+        p = d.field_meta.get("_printed") or {}
+        gi = p.get("group", 0)
+        d_groups.setdefault(gi, []).append(d)
+        d_label.setdefault(gi, p.get("label"))
+        d_subject.setdefault(gi, d.fields.get("subject"))
+    d_order = sorted(d_groups)
+    k_order: List[int] = []
+    k_label: Dict[int, Optional[str]] = {}
+    k_subject: Dict[int, Optional[str]] = {}
+    for e, _ in entries:
+        if e["_group"] not in k_label:
+            k_order.append(e["_group"])
+            k_label[e["_group"]] = e.get("_label")
+            k_subject[e["_group"]] = e.get("_subject")
+
+    # key section → paper section
+    target: Dict[int, int] = {}
+    used: set = set()
+    by_order = _segments_by_numbering(entries, d_groups, d_order)
+    if by_order is not None:
+        # The key's numbering restarts exactly where the paper's sections do, and every number
+        # fits: that is the key's real layout, whatever headings the model wrote (a key section
+        # running over a page break is often given the next heading on that page).
+        for e, _ in entries:
+            e["_group"] = by_order[id(e)]
+        k_order = sorted(set(by_order.values()))
+        k_label = {g: d_label[g] for g in k_order}
+        k_subject = {g: d_subject[g] for g in k_order}
+    for kg in k_order:
+        lab = _norm_label(k_label[kg])
+        hit = next((dg for dg in d_order if lab and _norm_label(d_label[dg]) == lab and dg not in used), None)
+        if hit is None and len(k_order) == len(d_order):
+            pos = d_order[k_order.index(kg)]
+            if pos not in used and (not k_subject[kg] or not d_subject[pos] or k_subject[kg] == d_subject[pos]):
+                hit = pos
+        if hit is None and len(k_order) == 1 and len(d_order) > 1:
+            hit = None  # one continuous key for a sectioned paper: matched by number below
+        if hit is not None:
+            target[kg] = hit
+            used.add(hit)
+
     numbers = [_num(e.get("printed_number")) for e, _ in entries]
     unique = len([n for n in numbers if n is not None]) == len({n for n in numbers if n is not None})
-    by_subject_num = {(d.fields.get("subject"), _num(d.printed_number)): d for d in drafts}
     by_num = {_num(d.printed_number): d for d in drafts if d.printed_number}
     by_slot = {_num(d.question_id): d for d in drafts}
+    by_subject_num = {(d.fields.get("subject"), _num(d.printed_number)): d for d in drafts}
     matched: Dict[int, Tuple[dict, int]] = {}
     for (e, page_id), n in zip(entries, numbers):
         d = None
-        if e.get("subject"):
-            d = by_subject_num.get((e["subject"], n))
+        gi = target.get(e["_group"])
+        if gi is not None:
+            d = next((x for x in d_groups[gi] if _num(x.printed_number) == n), None)
         if d is None and unique:
             d = by_num.get(n) or by_slot.get(n)
+        if d is None and e.get("_subject") and gi is None:
+            d = by_subject_num.get((e["_subject"], n))
+        where = f" ({e['_label']})" if e.get("_label") else ""
         if d is None:
-            issues.append(_issue("key_unmatched", f"answer key entry {e.get('printed_number')!r} matches no question"))
+            issues.append(_issue("key_unmatched", f"answer key entry {e.get('printed_number')!r}{where} matches no question"))
             continue
         if d.id in matched:
             issues.append(_issue("key_duplicate", f"{d.question_id} has more than one answer-key entry", True))
@@ -423,7 +729,13 @@ def _key_fields(e: dict, qtype: Optional[str]) -> Tuple[dict, List[dict]]:
         out["numerical_tolerance"] = round((hi - lo) / 2, 6)
     else:
         answers = []
-        for a in e.get("answers") or []:
+        raw = [str(a) for a in (e.get("answers") or [])]
+        if qtype and qtype.startswith("mcq"):
+            # "C - 5" is read as ["C", "5"]: the letter is the answer, the option's value is noise.
+            letters = [a for a in raw if re.fullmatch(r"\s*\(?[A-Da-d]\)?\s*", a)]
+            if letters:
+                raw = letters
+        for a in raw:
             try:
                 norm = _normalize_answer(a, s.QuestionType(qtype)) if qtype else a.strip().upper()
                 answers.append(norm)
@@ -447,14 +759,14 @@ def _clean_text_fields(fields: dict, meta: dict) -> None:
     """Units into one LaTeX span, and any unreadable-glyph placeholder into [unreadable] with the
     field's confidence capped at 0.3 (check_draft then blocks publishing until it is typed in)."""
     if fields.get("question_text"):
-        txt, bad = scrub_placeholders(normalize_units(fields["question_text"]))
+        txt, bad = scrub_placeholders(normalize_units(clean_model_text(fields["question_text"])))
         fields["question_text"] = txt
         if bad:
             meta["question_text"]["confidence"] = min(meta["question_text"]["confidence"], 0.3)
     if fields.get("options"):
         opts, bad_any = {}, False
         for k, v in fields["options"].items():
-            v, bad = scrub_placeholders(normalize_units(v) if v else v)
+            v, bad = scrub_placeholders(normalize_units(clean_model_text(v)) if v else v)
             opts[k], bad_any = v, bad_any or bad
         fields["options"] = opts
         if bad_any:
@@ -517,19 +829,159 @@ def check_draft(d: m.QuestionDraft, low_conf: float) -> List[dict]:
         if fm.get("source") == "extracted" and fm.get("confidence", 1) < low_conf:
             issues.append(_issue("low_confidence", f"{name} read with low confidence", False, name))
     for name in meta.get("_unclear", {}).get("fields", []):
-        issues.append(_issue("unclear", f"{name} was hard to read", False, name))
+        # The reader names parts loosely ("stem", "options.D"); once the teacher has retyped that
+        # field, the warning about how hard it was to read no longer applies.
+        field = _UNCLEAR_FIELD.get(name.split(".")[0], name.split(".")[0])
+        if meta.get(field, {}).get("source") == "teacher":
+            continue
+        label = field.replace("_", " ") + (f" {name.split('.', 1)[1]}" if "." in name else "")
+        issues.append(_issue("unclear", f"{label} was hard to read; check it against the page image", False, field))
     return issues
+
+
+_UNCLEAR_FIELD = {"stem": "question_text", "question": "question_text", "text": "question_text"}
+
+
+def _shape(bp: s.Blueprint) -> list:
+    return [(x.subject.value, x.question_type.value, x.num_questions) for x in bp.sections]
+
+
+def _page_issues(imp: m.PaperImport) -> List[dict]:
+    """Pages that could not be read, were read only in part, or gave nothing: shown on the paper
+    (never only in a tooltip), and a page that was not read blocks publishing."""
+    out: List[dict] = []
+    names = {m.DocumentKind.QUESTION_PAPER: "question paper", m.DocumentKind.ANSWER_KEY: "answer key"}
+    for doc in imp.documents:
+        name = names.get(doc.kind)
+        if name is None:
+            continue
+        list_key = "entries" if doc.kind == m.DocumentKind.ANSWER_KEY else "questions"
+        for p in doc.pages:
+            ex = p.extraction or {}
+            where = f"{name} page {p.page_no}"
+            if p.quality == m.PageQuality.REJECTED:
+                out.append(_issue("page_rejected", f"{where} is too blurry or small to read; rescan it", True))
+            elif p.extraction is None and not p.error:
+                out.append(_issue("page_unread", f"{where} has not been read yet (uploaded after the last "
+                                  "reading?); press Read pages", True))
+            elif p.error and not ex:
+                out.append(_issue("page_failed", f"{where} could not be read ({p.error}); press Retry failed pages", True))
+            elif ex.get("incomplete"):
+                out.append(_issue("page_partial", f"{where} was read only in part ({len(ex.get(list_key) or [])} "
+                                  "found); press Retry failed pages", True))
+            elif p.extraction is not None and not ex.get(list_key):
+                out.append(_issue("page_empty", f"{where}: nothing was found on it (read as {ex.get('page_kind', 'other')}); "
+                                  "check the scan"))
+    return out
+
+
+def printed_marking(imp: m.PaperImport) -> Optional[dict]:
+    """The marking scheme printed in the paper's instructions, as read: {correct, incorrect}."""
+    for doc in imp.documents:
+        if doc.kind != m.DocumentKind.QUESTION_PAPER:
+            continue
+        for p in doc.pages:
+            mk = (p.extraction or {}).get("marking") or {}
+            if mk.get("correct") is not None and float(mk["correct"]) > 0:
+                incorrect = float(mk.get("incorrect") or 0)
+                return {"correct": float(mk["correct"]), "incorrect": -abs(incorrect) or 0.0, "unattempted": 0.0}
+    return None
+
+
+def _fmt_marking(mk: dict) -> str:
+    return f"+{_fmt(mk['correct'])} correct, {_fmt(mk['incorrect']) if mk['incorrect'] else '0'} wrong"
+
+
+def _apply_marking(imp: m.PaperImport, bp: s.Blueprint) -> Tuple[s.Blueprint, Optional[dict]]:
+    """Marking for every section: the teacher's, else the one printed on the paper (for a paper
+    laid out from its own sections), else the blueprint's. Returns a note saying which is used."""
+    if imp.status == m.ImportStatus.PUBLISHED:
+        return bp, None
+    printed = printed_marking(imp)
+    if imp.marking:
+        mk = dict(imp.marking)
+        note = _issue("marking_teacher", f"marking set by the teacher: {_fmt_marking(mk)} for every question")
+    elif printed and imp.blueprint_mode == "from_paper":
+        mk = printed
+        note = _issue("marking_printed", f"marking read from the paper's instructions: {_fmt_marking(mk)}; "
+                                         "change it under Marking if that is wrong")
+    else:
+        first = bp.sections[0].marking.model_dump() if bp.sections else None
+        if first is None:
+            return bp, None
+        where = ("the paper prints " + _fmt_marking(printed) + ", but the fixed blueprint is used") if printed \
+            else "no marking scheme was found on the paper"
+        return bp, _issue("marking_default", f"{where}: questions are scored {_fmt_marking(first)}; "
+                                             "set the marking under Marking if this paper is scored differently")
+    data = bp.model_dump(mode="json")
+    for sec in data["sections"]:
+        sec["marking"] = {"correct": mk["correct"], "incorrect": mk["incorrect"],
+                          "unattempted": mk.get("unattempted", 0.0)}
+    out = s.Blueprint.model_validate(data)
+    imp.blueprint = out.model_dump(mode="json")
+    return out, note
+
+
+def set_marking(db: Session, imp: m.PaperImport, marking: Optional[dict]) -> None:
+    """Teacher's marking for every question (None: back to the printed or blueprint marking)."""
+    if imp.status == m.ImportStatus.PUBLISHED or db.get(m.Assessment, imp.assessment_id) is not None:
+        raise crud.Conflict("this paper is already published; its marking can no longer change here")
+    if marking is not None:
+        from app.schemas.assessment import MarkingScheme
+        MarkingScheme.model_validate(marking)  # correct > 0, incorrect <= 0
+    imp.marking = marking
+    rebuild_drafts(db, imp)
 
 
 def rebuild_drafts(db: Session, imp: m.PaperImport, low_conf: Optional[float] = None) -> None:
     low_conf = import_settings().low_confidence if low_conf is None else low_conf
+    items = _stitch(imp)
     bp = s.Blueprint.model_validate(imp.blueprint)
-    stitched, import_issues = _assign_slots(_stitch(imp), bp)
-    existing = {d.question_id: d for d in imp.drafts}
-    keep: set = set()
+    own = paper_blueprint(items, bp)
+    if imp.blueprint_mode == "from_paper" and own is not None and imp.status != m.ImportStatus.PUBLISHED:
+        bp = own
+        imp.blueprint = own.model_dump(mode="json")
+    bp, marking_note = _apply_marking(imp, bp)
+    stitched, import_issues = _assign_slots(items, bp)
+    import_issues = _page_issues(imp) + import_issues + ([marking_note] if marking_note else [])
+    if imp.blueprint_mode != "from_paper" and own is not None and _shape(own) != _shape(bp):
+        layout = ", ".join(f"{sec.section_id} {sec.num_questions}" for sec in own.sections)
+        import_issues.insert(0, _issue(
+            "blueprint_mismatch", f"the printed paper has sections {layout} "
+            f"({sum(x.num_questions for x in own.sections)} questions), which differ from the blueprint "
+            f"({sum(x.num_questions for x in bp.sections)} questions); use the paper's own sections to keep "
+            "its numbering"))
 
+    # A draft follows its printed question (section + number), so a teacher's edits stay with
+    # the right question even when its slot changes (e.g. after switching the blueprint).
+    by_printed = {(d.field_meta or {}).get("_printed", {}).get("key"): d for d in imp.drafts}
+    by_qid = {d.question_id: d for d in imp.drafts}
+    claimed: set = set()
+    plan = []
     for position, (it, sec, slot) in enumerate(stitched, start=1):
         qid = f"Q{slot:02d}" if slot else f"X{position:02d}"
+        pkey = f"{it.group}|{_norm_label(it.section_label)}|{it.printed_number or position}"
+        d = by_printed.get(pkey)
+        if d is None or d.id in claimed:
+            legacy = by_qid.get(qid)
+            d = legacy if (legacy is not None and legacy.id not in claimed
+                           and not (legacy.field_meta or {}).get("_printed")) else None
+        if d is not None:
+            claimed.add(d.id)
+        plan.append((position, it, sec, qid, pkey, d))
+    for d in list(imp.drafts):
+        if d.id not in claimed:
+            imp.drafts.remove(d)
+    renamed = [(d, qid) for _, _, _, qid, _, d in plan if d is not None and d.question_id != qid]
+    if renamed:  # two steps, so the unique (import, question_id) never clashes mid-flush
+        for d, _ in renamed:
+            d.question_id = f"~{d.id}"
+        db.flush()
+        for d, qid in renamed:
+            d.question_id = qid
+    db.flush()
+
+    for position, it, sec, qid, pkey, d in plan:
         conf = round(it.confidence, 3)
         prov = it.provenance
         fields: dict = {
@@ -550,6 +1002,7 @@ def rebuild_drafts(db: Session, imp: m.PaperImport, low_conf: Optional[float] = 
             "question_type": {"source": "blueprint", "confidence": 1.0},
             "subject": {"source": "blueprint", "confidence": 1.0},
             "diagrams": {"source": "extracted", "confidence": conf, "provenance": it.diagrams},
+            "_printed": {"key": pkey, "group": it.group, "label": it.section_label, "number": it.printed_number},
         }
         if it.qtype and sec and it.qtype != sec.question_type.value:
             meta["question_type"]["conflict"] = f"page looks {it.qtype}, blueprint slot is {sec.question_type.value}"
@@ -568,17 +1021,11 @@ def rebuild_drafts(db: Session, imp: m.PaperImport, low_conf: Optional[float] = 
             meta["_unclear"] = {"fields": sorted(set(it.unclear))}
         _clean_text_fields(fields, meta)
 
-        d = existing.get(qid)
         if d is None:
             d = m.QuestionDraft(question_id=qid, fields={}, field_meta={}, issues=[], review_status=m.ReviewStatus.PENDING)
             imp.drafts.append(d)
         _merge_into(d, fields, meta)
         d.position, d.printed_number, d.section_id = position, it.printed_number, sec.section_id if sec else None
-        keep.add(qid)
-
-    for qid, d in existing.items():
-        if qid not in keep:
-            imp.drafts.remove(d)
     db.flush()
 
     # Answer key: matched after drafts exist (needs printed numbers + slots).
@@ -614,10 +1061,27 @@ def rebuild_drafts(db: Session, imp: m.PaperImport, low_conf: Optional[float] = 
         n_q, n_k = len(drafts), len(entries)
         if n_q != n_k:
             key_issues.append(_issue("key_count", f"answer key has {n_k} entries for {n_q} questions"))
+        if drafts and not matched:
+            key_issues.insert(0, _issue("key_none_matched", key_mismatch_reason(drafts, entries), True))
     imp.issues = import_issues + key_issues
     if imp.key_approved_at is not None and _key_signature(drafts) != key_before:
         imp.key_approved_at = imp.key_approved_by = None  # the key changed: approve it again
     db.flush()
+
+
+def key_mismatch_reason(drafts: List[m.QuestionDraft], entries: List[Tuple[dict, int]]) -> str:
+    """Why not one key entry found its question: the sections and numbers on both sides."""
+    def ranges(pairs) -> str:
+        out: Dict[str, List[int]] = {}
+        for label, n in pairs:
+            if n is not None:
+                out.setdefault(label or "no heading", []).append(n)
+        return ", ".join(f"{k} {min(v)}-{max(v)}" for k, v in out.items()) or "no numbers"
+    key = ranges((e.get("_label"), _num(e.get("printed_number"))) for e, _ in entries)
+    paper = ranges(((d.field_meta.get("_printed") or {}).get("label") or d.section_id, _num(d.printed_number))
+                   for d in drafts)
+    return (f"the answer key has {len(entries)} entries but none matched a question "
+            f"(key: {key}; paper: {paper}); check the key's headings and numbers, then press Match key again")
 
 
 def _key_signature(drafts: List[m.QuestionDraft]) -> list:

@@ -62,5 +62,25 @@
 .papers .pi-table td.pi-row-actions button { padding: 4px 10px; font-size: 0.85rem; }
 .papers .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* Readable preview of LaTeX under a field */
+.papers .pi-preview { display: block; font-size: 0.88rem; color: var(--ink); padding: 2px 0 0; white-space: pre-wrap; }
+
+/* Page-reading report: failed / partly read / empty pages and the printed sections */
+.papers .pi-reading-report { display: grid; gap: 8px; }
+.papers .pi-page-errors { margin: 0; padding-left: 18px; font-size: 0.9rem; }
+.papers .pi-page-errors li { margin: 2px 0; }
+.papers .pi-page-errors .err { color: #ff8a7a; }
+.papers .pi-layout { display: flex; flex-wrap: wrap; gap: 6px; }
+.papers .pi-layout span { border: 1px solid var(--grid-strong); border-radius: 4px; padding: 2px 8px; font-size: 0.85rem; }
+.papers .pi-pagechip.failed { background: var(--wrong-soft); border-color: var(--wrong); color: #ffb4ae; }
+.papers .pi-pagechip.partial { background: var(--attention-soft); border-color: var(--attention); }
+.papers .pi-page-error { margin: 0; font-size: 0.8rem; color: #ff8a7a; }
+
 /* Live reading bar (shares the ReadingProgress look) */
 .papers .rp.pi-reading { position: static; border: 1px solid var(--grid); border-radius: var(--radius-control); margin: 0 0 14px; }
+
+/* Tablet widths: form controls (the file input above all) never push the page sideways. */
+.papers form, .papers label { min-width: 0; }
+.papers input, .papers select, .papers textarea { max-width: 100%; }
+.papers input[type="file"] { width: 100%; }
+

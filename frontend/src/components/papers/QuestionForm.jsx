@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import MathPreview from "./MathPreview.jsx";
 
 const LOW = 0.7;
 const SOURCE_LABEL = { printed: "printed", bank: "bank", teacher: "teacher", extracted: "read by AI", rule: "rule", blueprint: "blueprint" };
@@ -81,7 +82,7 @@ export default function QuestionForm({ draft, taxonomy, busy, onSave }) {
   return (
     <form className="pi-form" onSubmit={(e) => { e.preventDefault(); submit(false); }}>
       <div className="spread">
-        <h2>{draft.question_id} <span className="faint">printed no. {draft.printed_number || "?"} · {draft.section_id || "no slot"} · {f.subject} · {isMcq ? "MCQ" : "numerical"}</span></h2>
+        <h2>{draft.question_id} <span className="faint">printed {meta._printed?.label ? `${meta._printed.label} ` : ""}no. {draft.printed_number || "?"} · section {draft.section_id || "none"} · {f.subject} · {isMcq ? "MCQ" : "numerical"}</span></h2>
         <span className={`pill ${draft.review_status === "approved" ? "correct" : "attention"}`}>{draft.review_status}</span>
       </div>
 
@@ -95,6 +96,7 @@ export default function QuestionForm({ draft, taxonomy, busy, onSave }) {
 
       <label>Question text <Badge meta={meta.question_text} />
         <textarea rows={5} value={v.question_text} onChange={set("question_text")} />
+        <MathPreview text={v.question_text} />
       </label>
       {f.has_diagram && <p className="faint">Has a diagram: see the highlighted box on the page.</p>}
 
@@ -104,6 +106,8 @@ export default function QuestionForm({ draft, taxonomy, busy, onSave }) {
           {["A", "B", "C", "D"].map((k) => (
             <label key={k}>{k}
               <input value={v.options[k] || ""} onChange={(e) => setV({ ...v, options: { ...v.options, [k]: e.target.value } })} />
+              {v.options[k] && /[$\\^_]/.test(v.options[k]) && <span />}
+              <MathPreview text={v.options[k]} label={`${k} reads`} />
             </label>
           ))}
         </fieldset>
@@ -144,8 +148,8 @@ export default function QuestionForm({ draft, taxonomy, busy, onSave }) {
           <select value={v.difficulty} onChange={set("difficulty")}>
             <option value="">Not set</option>
             <option value="easy">Easy</option>
-            <option value="medium">Medium</option>
-            <option value="hard">Hard</option>
+            <option value="medium">Moderate</option>
+            <option value="hard">Tough</option>
           </select>
         </label>
         <label>Expected time (s)

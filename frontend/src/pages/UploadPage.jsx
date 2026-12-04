@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { providerLabel } from "../components/AiSwitch.jsx";
 import { ErrorNote, Fold } from "../components/ui.jsx";
 import { useApi } from "../hooks/useApi.js";
 import { api, getToken, setToken } from "../services/api.js";
@@ -46,9 +47,19 @@ export default function UploadPage() {
 
   const health = useApi(() => api.health(), []);
   const ai = health.data;
-  const aiName = ai ? `${ai.ai_provider === "groq" ? "Groq" : "Anthropic"} (${ai.ai_model})` : "the AI provider";
+  const aiName = ai ? `${providerLabel(ai.ai_provider)} (${ai.ai_model})` : "the AI provider";
 
   const student = students.find((s) => s.student_id === current);
+
+  // Results belong to the student they were made for: clear them when another one is picked.
+  useEffect(() => {
+    setUploaded(null);
+    setTarget("");
+    setImages([]);
+    setImageResult(null);
+    setProcessed(null);
+    setTestFile(null);
+  }, [current]);
   const testId = target || uploaded?.assessment_id || sittings.data?.[0]?.assessment_id || "";
   const isCsv = testFile && testFile.name.toLowerCase().endsWith(".csv");
 
@@ -263,7 +274,9 @@ export default function UploadPage() {
           {processed ? (
             <div className="note ok">
               Scored {processed.score.marks} / {processed.score.max_marks}. {processed.vision.analysed} rough-work photos read
-              {processed.vision.waiting ? `, ${processed.vision.waiting} waiting for the AI model` : ""}.{" "}
+              {processed.vision.waiting ? (processed.ai_blocked ? `, ${processed.vision.waiting} not sent to the AI` : `, ${processed.vision.waiting} waiting for the AI model`) : ""}
+              {processed.vision.failed ? `, ${processed.vision.failed} could not be read (open the report to try again)` : ""}.{" "}
+              {processed.ai_blocked ? <><br />AI is off for this student: {processed.ai_blocked}.{" "}</> : null}
               <Link to={`/reports/${processed.assessment_id}`}>Open the report</Link>
             </div>
           ) : null}

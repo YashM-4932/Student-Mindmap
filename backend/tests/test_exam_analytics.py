@@ -45,6 +45,13 @@ def test_replay_counts_only_active_time():
                                                               {"answer": "C", "at_seconds": 540}]}
 
 
+def test_time_before_the_first_question_is_not_credited_to_it():
+    """QA BUG-03: instructions read for 2 minutes before Q01 opened."""
+    tl = replay([ev(0, 0, T.EXAM_START), ev(1, 120, T.QUESTION_VIEW, "Q01"),
+                 ev(2, 150, T.ANSWER_SAVE, "Q01", "A"), ev(3, 180, T.EXAM_SUBMIT)])
+    assert attempt_fields(tl, "Q01")["time_spent_seconds"] == 60
+
+
 def test_repeated_view_of_same_question_is_one_visit():
     tl = replay([ev(0, 0, T.QUESTION_VIEW, "Q1"), ev(1, 5, T.QUESTION_VIEW, "Q1"), ev(2, 10, T.EXAM_SUBMIT)])
     assert tl.questions["Q1"].visits == 1 and tl.questions["Q1"].active_ms == 10_000

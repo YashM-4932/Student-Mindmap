@@ -43,6 +43,14 @@ def page(import_id: int, label: str) -> None:
             run.update(done=run["started"] - 1, step=f"Reading {label}", updated_at=_now())
 
 
+def step(import_id: int, label: str) -> None:
+    """Name what is happening now without counting a page (e.g. the second part of a page)."""
+    with _lock:
+        run = _runs.get(import_id)
+        if run is not None:
+            run.update(step=label, updated_at=_now())
+
+
 def finish(import_id: int) -> None:
     with _lock:
         _runs.pop(import_id, None)

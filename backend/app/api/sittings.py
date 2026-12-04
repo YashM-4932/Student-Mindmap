@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile, status
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
@@ -24,8 +24,14 @@ router = APIRouter(tags=["sittings"])
 MAX_CSV_BYTES = 2 * 1024 * 1024
 
 
-def _ingest(db: Session, payload: Assessment, response: Response, storage: Storage, settings: Settings) -> IngestOut:
-    r = ingestion.ingest_sitting(db, payload, storage=storage if settings.store_raw_payloads else None)
+async def _raw_body(request: Request) -> bytes:
+    return await request.body()  # cached by Starlette: the JSON payload is parsed from the same bytes
+
+
+def _ingest(db: Session, payload: Assessment, response: Response, storage: Storage, settings: Settings,
+            original=None) -> IngestOut:
+    r = ingestion.ingest_sitting(db, payload, storage=storage if settings.store_raw_payloads else None,
+                                 original=original)
     if r.created:
         # Papers published through paper import can carry extra accepted answers or a bonus /
         # dropped key status; grade the new sitting the same way the responses upload does.
@@ -55,9 +61,10 @@ def upload_sitting_json(
     db: Session = Depends(get_db),
     storage: Storage = Depends(get_storage),
     settings: Settings = Depends(get_settings),
+    body: bytes = Depends(_raw_body),
 ) -> IngestOut:
     """Upload a full assessment payload (schema v1, see docs/data-contract.md)."""
-    return _ingest(db, payload, response, storage, settings)
+    return _ingest(db, payload, response, storage, settings, original=(body, "json") if body else None)
 
 
 @router.post("/sittings/csv", response_model=IngestOut, status_code=status.HTTP_201_CREATED)
@@ -86,7 +93,7 @@ def upload_sitting_csv(
         text, student_id=student_id, assessment_id=assessment_id, taken_at=taken_at,
         blueprint=BLUEPRINTS[blueprint_id](), title=title,
     )
-    return _ingest(db, payload, response, storage, settings)
+    return _ingest(db, payload, response, storage, settings, original=(raw, "csv"))
 
 
 @router.get("/students/{student_id}/sittings", response_model=List[SittingSummaryOut])

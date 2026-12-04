@@ -76,6 +76,11 @@ class PaperImport(TimestampMixin, Base):
     assessment_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)  # planned paper id
     title: Mapped[Optional[str]] = mapped_column(String(200))
     blueprint: Mapped[dict] = mapped_column(JSONType, nullable=False)
+    # "fixed": use ``blueprint`` as given. "from_paper": rebuild it from the printed sections.
+    blueprint_mode: Mapped[str] = mapped_column(String(20), default="fixed", server_default="fixed",
+                                                nullable=False)
+    # Marking a teacher set ({correct, incorrect, unattempted}); None = printed on the paper, else blueprint.
+    marking: Mapped[Optional[dict]] = mapped_column(JSONType, nullable=True)
     status: Mapped[ImportStatus] = mapped_column(
         str_enum(ImportStatus, "import_status"), default=ImportStatus.DRAFT, nullable=False
     )

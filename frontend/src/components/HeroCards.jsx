@@ -175,19 +175,23 @@ function RoadmapCard() {
 }
 
 /* ------------------------------------------------------------------ chapter radar */
-const short = (n) => (n.length > 16 ? `${n.replace(/ and /g, " & ").slice(0, 15).trim()}…` : n);
+const short = (n, max = 16) => {
+  const t = n.replace(/ and /g, " & ");
+  return t.length > max ? `${t.slice(0, max - 1).trim()}…` : t;
+};
+const narrow = () => typeof window !== "undefined" && window.innerWidth < 480;
 function RadarCard({ skills }) {
   const chapters = skills
     .filter((s) => s.level === "chapter")
     .sort((a, b) => b.attempts - a.attempts)
     .slice(0, 8)
-    .map((s) => ({ name: short(displayName(s)), mastery: Math.round(s.mastery * 100), target: 65, subject: s.skill_key.split("/")[0] }));
+    .map((s) => ({ name: short(displayName(s), narrow() ? 11 : 16), mastery: Math.round(s.mastery * 100), target: 65, subject: s.skill_key.split("/")[0] }));
   return (
     <Card title="Chapter mastery" className="tall" extra={<Link to="/mindmap" className="hlink">Mindmap</Link>}>
       {chapters.length >= 3 ? (
         <div className="radar">
           <ResponsiveContainer>
-            <RadarChart data={chapters} outerRadius="62%" margin={{ top: 10, right: 30, bottom: 10, left: 30 }}>
+            <RadarChart data={chapters} outerRadius={narrow() ? "52%" : "62%"} margin={narrow() ? { top: 10, right: 44, bottom: 10, left: 44 } : { top: 10, right: 30, bottom: 10, left: 30 }}>
               <PolarGrid stroke="#2a3140" />
               <PolarAngleAxis dataKey="name" tick={{ fill: "#a3abb9", fontSize: 10 }} />
               <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />

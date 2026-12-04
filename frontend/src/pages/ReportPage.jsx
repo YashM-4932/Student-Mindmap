@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  AnswerSheet, DIAGNOSIS, DiagnosisPill, Empty, ErrorNote, Fold, Loading, NeedStudent, SheetLegend, fmtDate, mmss, pct,
+  AnswerSheet, DIAGNOSIS, DiagnosisPill, Empty, ErrorNote, Fold, Loading, NeedStudent, SheetLegend, difficultyLabel, fmtDate, isMissingTest, MissingTest, mmss, pct,
 } from "../components/ui.jsx";
 import { useApi } from "../hooks/useApi.js";
 import { api, getToken } from "../services/api.js";
@@ -43,7 +43,7 @@ function QuestionDetail({ item, diagnosis }) {
         <h2>{q.question_id}: {q.subtopic}</h2>
         {diagnosis ? <DiagnosisPill diagnosis={diagnosis.diagnosis} /> : null}
       </div>
-      <p className="faint">{q.subject} / {q.chapter} / {q.topic}, {q.difficulty}</p>
+      <p className="faint">{q.subject} / {q.chapter} / {q.topic}, {difficultyLabel(q.difficulty)}</p>
       <div className="grid-2" style={{ marginTop: 10 }}>
         <div>
           <table>
@@ -51,7 +51,7 @@ function QuestionDetail({ item, diagnosis }) {
               <tr><th>Your answer</th><td>{a.student_answer ?? "left blank"}</td></tr>
               <tr><th>Answer key</th><td>{q.correct_answer}</td></tr>
               <tr><th>Time spent</th><td className="num">{mmss(a.time_spent_seconds)} (benchmark {mmss(q.expected_time_seconds)})</td></tr>
-              <tr><th>Opened</th><td className="num">{a.visits} time{a.visits === 1 ? "" : "s"}, answer changed {a.answer_changes} time{a.answer_changes === 1 ? "" : "s"}</td></tr>
+              <tr><th>Opened</th><td className="num">{a.visits === 1 ? "once" : `${a.visits} times`}; answer changed {a.answer_changes === 0 ? "never" : a.answer_changes === 1 ? "once" : `${a.answer_changes} times`}</td></tr>
               {diagnosis ? (
                 <tr><th>Why</th><td>{diagnosis.rationale} <span className="faint">({pct(diagnosis.confidence)} confidence{diagnosis.eligible_for_memory ? "" : ", not used for your profile"})</span></td></tr>
               ) : null}
@@ -219,6 +219,7 @@ export default function ReportPage() {
   // The render right after the student is picked has no data and no error yet: treat it as loading.
   const pending = (r) => r.loading || (!r.data && !r.error);
   if (pending(detail) || pending(report)) return <Loading what="Loading report" />;
+  if (isMissingTest(detail.error)) return <MissingTest id={aid} />;
   if (detail.error) return <ErrorNote error={detail.error} />;
   const items = detail.data.items;
 
@@ -249,6 +250,8 @@ export default function ReportPage() {
   const counts = d.diagnoses;
   const selectedItem = items.find((it) => it.question.question_id === selected);
   const waiting = report.data.processing?.vision?.waiting;
+  const failedReads = report.data.processing?.vision?.failed;
+  const aiBlocked = report.data.processing?.ai_blocked;
   const sectionRows = sections
     .map((sec) => ({ sec, v: d.sections[sec.section_id] }))
     .filter((r) => r.v && r.v.attempted);
@@ -274,10 +277,22 @@ export default function ReportPage() {
         </div>
       </div>
       <ErrorNote error={actionError} />
-      {waiting ? (
+      {waiting || failedReads ? (
         <div className="note attention" style={{ marginBottom: 16 }}>
-          {waiting} rough-work image{waiting === 1 ? " is" : "s are"} waiting to be read. Labels for those questions use timing data only.
+          {aiBlocked ? <p style={{ margin: "0 0 6px" }}>AI is off for this student: {aiBlocked}.</p> : null}
+          {waiting ? `${waiting} rough-work image${waiting === 1 ? " is" : "s are"} waiting to be read. ` : ""}
+          {failedReads ? `${failedReads} rough-work image${failedReads === 1 ? "" : "s"} could not be read by the AI. ` : ""}
+          Labels for those questions use timing data only.
+          {failedReads && !aiBlocked ? (
+            <div style={{ marginTop: 8 }}>
+              <button type="button" className="secondary" disabled={!!busy} onClick={() => run("analyse", () => api.process(current, aid))}>
+                {busy === "analyse" ? "Reading…" : "Try reading them again"}
+              </button>
+            </div>
+          ) : null}
         </div>
+      ) : aiBlocked ? (
+        <div className="note attention" style={{ marginBottom: 16 }}>AI is off for this student: {aiBlocked}.</div>
       ) : null}
 
       <section className="panel score-hero">
@@ -380,7 +395,7 @@ export default function ReportPage() {
                 return (
                   <tr key={q.question_id} onClick={() => jump(q.question_id)} style={{ cursor: "pointer" }}>
                     <td>{q.question_id}</td>
-                    <td>{q.subtopic}<div className="faint">{q.subject}, {q.difficulty}</div></td>
+                    <td>{q.subtopic}<div className="faint">{q.subject}, {difficultyLabel(q.difficulty)}</div></td>
                     <td className="num">{it.attempt.student_answer ?? "–"} <span className="faint">/ {q.correct_answer}</span></td>
                     <td className="num">{mmss(it.attempt.time_spent_seconds)}</td>
                     <td>{dg ? <DiagnosisPill diagnosis={dg.diagnosis} /> : null}</td>

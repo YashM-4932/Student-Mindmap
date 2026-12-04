@@ -152,3 +152,47 @@ def normalize_units(text: Optional[str]) -> Optional[str]:
     out = re.sub(r"\x01(\d+)\|[^\x02]*\x02", lambda mt: spans[int(mt.group(1))], out)
     out = out.replace("$\\,^{\\circ}", "$^{\\circ}").replace("\\,^{\\circ}", "^{\\circ}")
     return out
+
+
+# ------------------------------------------------------------------ model-output clean-up
+# Some models write characters as escape text ("25\\u00b0C" arrives as backslash-u-00b0) or
+# double every backslash ("\\ln x"), and some leave LaTeX outside $...$ ("\ln x").
+_ESCAPED_CHAR = re.compile(r"\\+u([0-9a-fA-F]{4})")
+_DOUBLE_BACKSLASH = re.compile(r"\\{2,}(?=[A-Za-z])")
+_BARE_LATEX = re.compile(
+    r"\\[A-Za-z]+"                                            # \ln, \frac, \alpha
+    r"(?:\s*(?:\{[^{}$\n]*\}|[\^_](?:\{[^{}$\n]*\}|\w)))*"  # {..}{..}, ^2, _{n}
+    r"(?:\s+[A-Za-z0-9](?![A-Za-z0-9]))?"                       # one-letter argument: \ln x
+)
+# Commands that are text, not maths: never wrapped.
+_TEXT_COMMANDS = {"text", "textbf", "textit", "emph", "underline"}
+
+
+def decode_escapes(text: Optional[str]) -> Optional[str]:
+    """25\\u00b0C → 25°C, \\u0394H → ΔH, \\\\ln → \\ln."""
+    if not text:
+        return text
+    out = _ESCAPED_CHAR.sub(lambda mt: chr(int(mt.group(1), 16)), text)
+    return _DOUBLE_BACKSLASH.sub(lambda mt: "\\", out)
+
+
+def wrap_bare_latex(text: Optional[str]) -> Optional[str]:
+    """Put LaTeX commands written outside $...$ into a span: "\\ln x" → "$\\ln x$"."""
+    if not text or "\\" not in text:
+        return text
+    parts = _MATH.split(text)
+
+    def wrap(mt) -> str:
+        name = re.match(r"\\([A-Za-z]+)", mt.group(0)).group(1)
+        if name in _TEXT_COMMANDS:
+            return mt.group(0)
+        return f"${mt.group(0).strip()}$" + (" " if mt.group(0).endswith(" ") else "")
+
+    for i in range(0, len(parts), 2):  # even parts are outside existing spans
+        parts[i] = _BARE_LATEX.sub(wrap, parts[i])
+    return "".join(parts)
+
+
+def clean_model_text(text: Optional[str]) -> Optional[str]:
+    """Escapes decoded and stray LaTeX wrapped, before units and placeholders are handled."""
+    return wrap_bare_latex(decode_escapes(text))

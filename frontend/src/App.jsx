@@ -114,12 +114,14 @@ function SearchBox() {
   const targets = useMemo(
     () => [
       ...CORE_PAGES.map((p) => ({ label: p.label, to: p.to, kind: "Page" })),
-      ...(sittings.data || []).map((s) => ({ label: s.title || s.assessment_id, to: `/reports/${s.assessment_id}`, kind: "Test" })),
+      ...(sittings.data || []).map((s) => ({ label: s.title || s.assessment_id, id: s.assessment_id, to: `/reports/${s.assessment_id}`, kind: "Test" })),
     ],
     [sittings.data],
   );
-  const term = q.trim().toLowerCase();
-  const hits = term ? targets.filter((t) => t.label.toLowerCase().includes(term)).slice(0, 6) : [];
+  // "mock 02", "MOCK_02" and "mock02" all find test MOCK_02, by its title or its id.
+  const norm = (x) => String(x || "").toLowerCase().replace(/[\s_\-]+/g, "");
+  const term = norm(q);
+  const hits = term ? targets.filter((t) => norm(t.label).includes(term) || norm(t.id).includes(term)).slice(0, 6) : [];
   const go = (to) => { setQ(""); navigate(to); };
   return (
     <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); if (hits[0]) go(hits[0].to); }}>

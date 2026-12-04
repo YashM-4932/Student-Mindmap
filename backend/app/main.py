@@ -114,7 +114,10 @@ class SPAStaticFiles(StaticFiles):
 
     async def get_response(self, path: str, scope):
         # Starlette passes an os.path.normpath'd path: "api\\x" on Windows, "api/x" elsewhere.
-        is_api = path.replace("\\", "/").split("/", 1)[0] == "api"
+        clean = path.replace("\\", "/")
+        # API calls, built assets and anything that looks like a file (has an extension) are never
+        # answered with the page: a missing /assets/app.js must be a 404, not HTML.
+        is_api = clean.split("/", 1)[0] in ("api", "assets") or "." in clean.rsplit("/", 1)[-1]
         try:
             response = await super().get_response(path, scope)
         except StarletteHTTPException as exc:

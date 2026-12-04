@@ -26,16 +26,34 @@ export function setToken(value) {
   }
 }
 
-function messageFrom(status, data) {
+/** Where a validation error points: FastAPI's `loc` path, or the CSV checker's row/column. */
+function placeOf(d) {
+  const loc = (d.loc || []).slice(1).join(".");
+  if (loc) return loc;
+  const parts = [];
+  if (d.row != null) parts.push(`row ${d.row}`);
+  if (d.column) parts.push(`column ${d.column}`);
+  return parts.join(", ");
+}
+
+export function messageFrom(status, data) {
   const detail = data && data.detail;
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) {
     return detail
       .slice(0, 5)
-      .map((d) => (d.msg ? `${(d.loc || []).slice(1).join(".")}: ${d.msg}` : JSON.stringify(d)))
+      .map((d) => {
+        if (!d.msg) return JSON.stringify(d);
+        const where = placeOf(d);
+        return where ? `${where}: ${d.msg}` : d.msg;
+      })
       .join("; ");
   }
   if (status === 401) return "Sign-in required: add the access token on the Upload page.";
+  if (status === 503 || status === 502 || status === 504) return "The server is busy or restarting. Try again in a moment.";
+  if (status >= 500) {
+    return "Something went wrong on the server, so nothing was saved. Try again in a moment; if it keeps failing, restart the backend and check its log.";
+  }
   return `Request failed (${status})`;
 }
 
@@ -85,7 +103,10 @@ export const api = {
   health: () => request("/health"),
   aiStatus: () => request("/ai"),
   setAi: (enabled) => request("/ai", { method: "PUT", json: { enabled } }),
-  setAiKey: (apiKey) => request("/ai/key", { method: "PUT", json: { api_key: apiKey } }),
+  setAiKey: (apiKey, provider) => request("/ai/key", { method: "PUT", json: { api_key: apiKey, provider } }),
+  setAiProvider: (provider, model, baseUrl) =>
+    request("/ai/provider", { method: "PUT", json: { provider, model, base_url: baseUrl } }),
+  testAi: () => request("/ai/test", { method: "POST" }),
   students: () => request("/students"),
   student: (sid) => request(`/students/${enc(sid)}`),
   createStudent: (body) => request("/students", { method: "POST", json: body }),
@@ -120,11 +141,15 @@ export const api = {
   uploadPaperDocuments: (id, form) => request(`${imp(id)}/documents`, { method: "POST", form }),
   deletePaperDocument: (id, docId) => request(`${imp(id)}/documents/${enc(docId)}`, { method: "DELETE" }),
   extractPaper: (id, body = {}) => request(`${imp(id)}/extract`, { method: "POST", json: body }),
+  setPaperBlueprint: (id, blueprintId) => request(`${imp(id)}/blueprint`, { method: "PUT", json: { blueprint_id: blueprintId } }),
   paperDrafts: (id) => request(`${imp(id)}/questions`),
   patchPaperDraft: (id, qid, body) => request(`${imp(id)}/questions/${enc(qid)}`, { method: "PATCH", json: body }),
   bulkPaperDrafts: (id, body) => request(`${imp(id)}/questions/bulk`, { method: "POST", json: body }),
   approveCleanDrafts: (id) => request(`${imp(id)}/approve-clean`, { method: "POST", json: {} }),
   paperKey: (id) => request(`${imp(id)}/key`),
+  setPaperMarking: (id, body) => request(`${imp(id)}/marking`, { method: "PUT", json: body }),
+  clearPaperMarking: (id) => request(`${imp(id)}/marking`, { method: "DELETE" }),
+  rematchPaper: (id) => request(`${imp(id)}/rematch`, { method: "POST" }),
   approvePaperKey: (id, body = {}) => request(`${imp(id)}/approve-key`, { method: "POST", json: body }),
   publishPaper: (id, body = {}) => request(`${imp(id)}/publish`, { method: "POST", json: body }),
   paperTaxonomy: () => request("/paper-imports/taxonomy"),

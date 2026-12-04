@@ -55,9 +55,11 @@ def process_sitting(
     *,
     force_vision: bool = False,
     rebuild: bool = False,
+    ai_blocked: Optional[str] = None,
 ) -> dict:
     """``rebuild`` forces a memory replay for a sitting already in memory (e.g. after a regrade)."""
-    vision_result = vision.analyse_sitting(db, storage, claude, settings, sitting, force=force_vision)
+    vision_result = vision.analyse_sitting(db, storage, claude, settings, sitting, force=force_vision,
+                                            ai_blocked=ai_blocked)
     fusion_result = fusion.run(db, sitting, settings)
     diagnoses = fusion.diagnoses_for(db, sitting)
     digest = analytics.compute_digest(sitting, diagnoses)

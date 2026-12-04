@@ -158,6 +158,10 @@ def replay(events: Iterable, known_questions: Optional[Iterable[str]] = None) ->
             seen.add(qid)
             if active_from is None:
                 resume(t)
+            else:
+                # Time with no question open (instructions before the first view) belongs to
+                # no question: this visit's segment starts now.
+                active_from = t
         elif etype in (T.ANSWER_SAVE, T.ANSWER_CLEAR):
             new = e.new_answer if etype == T.ANSWER_SAVE else None
             prev = answers.get(qid)

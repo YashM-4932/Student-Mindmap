@@ -14,12 +14,42 @@ const when = (iso) => {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 };
 
-/** Form to replace the AI API key. The key is only sent to the server; it is never shown back. */
-function KeyForm({ status, onSaved }) {
+export const PROVIDER_LABELS = {
+  gemini: "Google Gemini",
+  groq: "Groq",
+  anthropic: "Anthropic Claude",
+  openai_compat: "Other OpenAI-compatible",
+};
+const PROVIDER_ORDER = ["gemini", "groq", "anthropic", "openai_compat"];
+
+/** Short provider name for sentences ("… sent to Gemini (gemini-3.5-flash-lite)"). */
+export function providerLabel(provider) {
+  return { gemini: "Gemini", groq: "Groq", anthropic: "Anthropic", openai_compat: "an OpenAI-compatible provider" }[provider]
+    || "the AI provider";
+}
+
+// Suggested models per provider; any other model name can be typed.
+const MODEL_SUGGESTIONS = {
+  gemini: [
+    ["gemini-3.5-flash-lite", "default · best free daily limit"],
+    ["gemini-3.8-flash", "hard pages · low daily limit"],
+    ["gemini-4-hydrogen", "hard pages · low daily limit"],
+    ["gemma-4-31b-it", "high volume · sometimes errors"],
+    ["gemini-3.1-flash-lite", "overflow when the others are used up"],
+  ],
+  groq: [["qwen/qwen3.8-27b", "default"]],
+  anthropic: [["claude-opus-5-5", "default"]],
+  openai_compat: [],
+};
+
+/** Form to save an API key for one provider. The key is only sent to the server; it is never shown back. */
+function KeyForm({ provider, info, onSaved }) {
   const [key, setKey] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
+
+  useEffect(() => { setKey(""); setNote(null); }, [provider]);
 
   async function save(e) {
     e.preventDefault();
@@ -27,9 +57,9 @@ function KeyForm({ status, onSaved }) {
     setBusy(true);
     setNote(null);
     try {
-      const s = await api.setAiKey(key.trim());
+      const s = await api.setAiKey(key.trim(), provider);
       setKey("");
-      setNote({ ok: true, text: `${s.message || "Key saved"} (ends ${s.key_hint || "…"})` });
+      setNote({ ok: true, text: s.message || "Key saved" });
       onSaved(s);
     } catch (err) {
       setNote({ ok: false, text: err.message });
@@ -38,25 +68,127 @@ function KeyForm({ status, onSaved }) {
     }
   }
 
-  const provider = status.provider === "groq" ? "Groq" : "Anthropic";
+  const name = PROVIDER_LABELS[provider];
   return (
     <form className="ai-key" onSubmit={save}>
       <label className="field">
-        New {provider} API key
+        <span className="ai-key-label">
+          {name} API key
+          {info?.has_key ? <span className="ai-ok ai-saved">key saved</span> : <span className="faint">no key yet</span>}
+        </span>
         <span className="ai-key-row">
           <input
             type={show ? "text" : "password"} value={key} onChange={(e) => setKey(e.target.value)}
-            autoComplete="off" spellCheck={false} placeholder={status.key_hint ? `current key ends ${status.key_hint}` : "paste the key"}
+            autoComplete="off" spellCheck={false} placeholder={info?.has_key ? "paste a new key to replace it" : "paste the key"}
           />
           <button type="button" className="secondary small-btn" onClick={() => setShow((v) => !v)} aria-pressed={show}>
             {show ? "Hide" : "Show"}
           </button>
         </span>
       </label>
-      <button type="submit" disabled={busy || !key.trim()}>{busy ? "Checking the key…" : "Check and save"}</button>
-      <p className="faint">The key is checked with {provider} first (no tokens used) and saved only if it works.</p>
+      <button type="submit" disabled={busy || !key.trim()}>{busy ? "Checking the key…" : "Check and save key"}</button>
+      <p className="faint">The key is checked with {name} first (no tokens used) and saved only if it works.</p>
       {note ? <p className={note.ok ? "ai-ok" : "ai-err"} role="status">{note.text}</p> : null}
     </form>
+  );
+}
+
+/** Choose the provider and model (and a base URL for another OpenAI-compatible provider). */
+function ProviderForm({ status, onSaved }) {
+  const providers = status.providers || {};
+  const [provider, setProvider] = useState(status.provider);
+  const [model, setModel] = useState(providers[status.provider]?.model || "");
+  const [baseUrl, setBaseUrl] = useState(status.base_url || "");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(null);
+
+  // Follow the server when the provider or model changes (saved here or elsewhere).
+  useEffect(() => {
+    setProvider(status.provider);
+    setModel(status.model || "");
+    setBaseUrl(status.base_url || "");
+  }, [status.provider, status.model, status.base_url]);
+
+  function pick(p) {
+    setProvider(p);
+    setModel(providers[p]?.model || MODEL_SUGGESTIONS[p]?.[0]?.[0] || "");
+    setNote(null);
+  }
+
+  const current = provider === status.provider && model.trim() === status.model
+    && (provider !== "openai_compat" || baseUrl.trim().replace(/\/+$/, "") === (status.base_url || ""));
+  const hint = (MODEL_SUGGESTIONS[provider] || []).find(([id]) => id === model.trim())?.[1];
+
+  async function use(e) {
+    e.preventDefault();
+    if (busy || !model.trim()) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      const s = await api.setAiProvider(provider, model.trim(), provider === "openai_compat" ? baseUrl.trim() : undefined);
+      setNote({ ok: true, text: s.message || "Saved" });
+      onSaved(s);
+    } catch (err) {
+      setNote({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function test() {
+    setBusy(true);
+    setNote(null);
+    try {
+      const s = await api.testAi();
+      setNote({ ok: s.test_ok, text: s.test_ok ? `${PROVIDER_LABELS[s.provider]} key works` : s.message });
+      onSaved(s);
+    } catch (err) {
+      setNote({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <form className="ai-key" onSubmit={use}>
+        <label className="field">
+          Provider
+          <select value={provider} onChange={(e) => pick(e.target.value)}>
+            {PROVIDER_ORDER.map((p) => (
+              <option key={p} value={p}>{PROVIDER_LABELS[p]}{providers[p]?.has_key ? "" : " (no key)"}</option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Model
+          <input
+            list={`ai-models-${provider}`} value={model} onChange={(e) => setModel(e.target.value)}
+            spellCheck={false} autoComplete="off" placeholder="choose or type a model name"
+          />
+          <datalist id={`ai-models-${provider}`}>
+            {(MODEL_SUGGESTIONS[provider] || []).map(([id, h]) => <option key={id} value={id}>{h}</option>)}
+          </datalist>
+          <span className="faint">{hint || "Pick a suggestion or type any model name."}</span>
+        </label>
+        {provider === "openai_compat" ? (
+          <label className="field">
+            Base URL
+            <input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} spellCheck={false} placeholder="https://…/v1" />
+          </label>
+        ) : null}
+        <span className="ai-actions">
+          <button type="submit" disabled={busy || !model.trim() || current}>
+            {current ? "In use" : busy ? "Saving…" : "Use this provider"}
+          </button>
+          {provider === status.provider && providers[provider]?.has_key ? (
+            <button type="button" className="secondary" onClick={test} disabled={busy}>Test connection</button>
+          ) : null}
+        </span>
+        {note ? <p className={note.ok ? "ai-ok" : "ai-err"} role="status">{note.text}</p> : null}
+      </form>
+      <KeyForm provider={provider} info={providers[provider]} onSaved={onSaved} />
+    </>
   );
 }
 
@@ -139,7 +271,7 @@ export default function AiSwitch() {
             <>
               <strong>{look.text}</strong>
               <p className="muted">
-                {status.provider} · {status.model}{status.key_hint ? ` · key ends ${status.key_hint}` : ""}
+                {PROVIDER_LABELS[status.provider] || status.provider} · {status.model}{status.key_hint ? ` · key ends ${status.key_hint}` : ""}
               </p>
               {status.state === "off" ? (
                 <p className="muted">Switched off: reports and plans use the built-in rules, and rough-work photos are not read.</p>
@@ -148,7 +280,7 @@ export default function AiSwitch() {
                 {last ? `Last AI call: ${last.task}, ${last.status}${last.at ? `, ${when(last.at)}` : ""}` : "No AI calls yet."}
               </p>
               {last?.status === "error" && last.detail ? <p className="faint ai-err">{last.detail}</p> : null}
-              <KeyForm status={status} onSaved={setStatus} />
+              <ProviderForm status={status} onSaved={setStatus} />
             </>
           )}
         </div>

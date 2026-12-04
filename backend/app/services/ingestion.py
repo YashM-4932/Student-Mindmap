@@ -20,7 +20,7 @@ import hashlib
 import json
 import logging
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -98,7 +98,15 @@ def _ensure_paper(db: Session, a: s.Assessment) -> bool:
     return False
 
 
-def ingest_sitting(db: Session, a: s.Assessment, storage: Optional[Storage] = None) -> IngestResult:
+def original_uri(raw_uri: str, ext: str) -> str:
+    """Where the uploaded file is kept, beside the canonical payload: <sha>.original.<ext>."""
+    return raw_uri.rsplit(".", 1)[0] + f".original.{ext}"
+
+
+def ingest_sitting(db: Session, a: s.Assessment, storage: Optional[Storage] = None,
+                   original: Optional[Tuple[bytes, str]] = None) -> IngestResult:
+    """``original``: the uploaded bytes and their type ("json" / "csv"), kept as received in L0
+    beside the canonical payload (the canonical form is what the hash and re-imports use)."""
     crud.get_student(db, a.student_id)  # NotFound → 404
     canonical = canonical_json(a)
     digest = hashlib.sha256(canonical).hexdigest()
@@ -118,7 +126,10 @@ def ingest_sitting(db: Session, a: s.Assessment, storage: Optional[Storage] = No
     raw_uri = None
     if storage is not None:
         try:
-            raw_uri = storage.put(f"raw/sittings/{a.student_id}/{a.assessment_id}/{digest}.json", canonical)
+            key = f"raw/sittings/{a.student_id}/{a.assessment_id}/{digest}.json"
+            raw_uri = storage.put(key, canonical)
+            if original is not None:
+                storage.put(original_uri(key, original[1]), original[0])
         except StorageError as exc:
             log.warning("could not archive raw payload for %s/%s: %s", a.student_id, a.assessment_id, exc)
             warnings.append("raw payload could not be archived (L0); the assessment was still ingested")

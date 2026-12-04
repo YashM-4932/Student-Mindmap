@@ -46,7 +46,7 @@ export default function ProgressPage() {
       <div className="page-head">
         <div>
           <h1>Progress</h1>
-          <p>{rows.length} analysed tests from {fmtDate(rows[0].taken_at)} to {fmtDate(rows[rows.length - 1].taken_at)}.</p>
+          <p>{rows.length} analysed test{rows.length === 1 ? "" : "s"} from {fmtDate(rows[0].taken_at)} to {fmtDate(rows[rows.length - 1].taken_at)}.</p>
         </div>
       </div>
       <ErrorNote error={progress.error || profile.error} />

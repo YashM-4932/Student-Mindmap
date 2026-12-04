@@ -32,6 +32,10 @@ export const PATTERNS = {
   risky_guessing: "Risky guessing",
 };
 
+// One wording for difficulty everywhere (stored as easy / medium / hard).
+export const DIFFICULTY_LABEL = { easy: "Easy", medium: "Moderate", hard: "Tough" };
+export const difficultyLabel = (d) => DIFFICULTY_LABEL[d] || d || "–";
+
 export const pct = (x, digits = 0) => (x === null || x === undefined ? "–" : `${(x * 100).toFixed(digits)}%`);
 export const mmss = (s) => {
   if (s === null || s === undefined) return "–";
@@ -59,6 +63,17 @@ export function ErrorNote({ error, children }) {
       {children ? <strong>{children} </strong> : null}
       {error.message || String(error)}
     </div>
+  );
+}
+
+/** A link to a test this student does not have (typed or old URL): say so, with a way back. */
+export const isMissingTest = (error) => error?.status === 404 && /no sitting/i.test(error.message || "");
+
+export function MissingTest({ id }) {
+  return (
+    <Empty title="Test not found" action={<Link className="button" to="/reports">See all your tests</Link>}>
+      There is no test called {id} for this student. The link may be mistyped, or the test belongs to another student.
+    </Empty>
   );
 }
 

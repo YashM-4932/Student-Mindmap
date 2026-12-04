@@ -49,13 +49,33 @@ class Settings(BaseSettings):
     # postgresql:// are accepted and switched to the Psycopg 3 driver (see normalize_database_url).
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'student_mindmap.db').as_posix()}"
 
-    # AI provider: "anthropic" (Claude) or "groq" (OpenAI-compatible API, e.g. Qwen models).
-    llm_provider: Literal["anthropic", "groq"] = "anthropic"
+    # AI provider: "anthropic" (Claude), "groq" (e.g. Qwen models), "gemini" (Google), or
+    # "openai_compat" (any other OpenAI-compatible chat-completions API). All but Anthropic go
+    # through app.ai.openai_compat. Switchable at runtime from the app (PUT /api/ai/provider).
+    llm_provider: Literal["anthropic", "groq", "gemini", "openai_compat"] = "anthropic"
     groq_api_key: str = ""
     groq_model: str = "qwen/qwen3.8-27b"
     groq_base_url: str = "https://api.groq.com/openai/v1"
-    # Free tier allows ~1,000 output tokens/min; Groq rejects a request whose expected output exceeds it.
-    groq_max_tokens: int = 950
+    # Reply limit per Groq call. qwen3.8-27b's free tier now allows 8K tokens/min; 5,000 leaves room
+    # for the prompt. If Groq still answers "Request too large" (OTPM), openai_compat learns the
+    # per-minute cap from the error and asks for less from then on.
+    groq_max_tokens: int = 5000
+
+    # Google Gemini through its OpenAI-compatible endpoint.
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    gemini_max_tokens: int = 8192
+    gemini_reasoning_effort: str = "low"  # sent as reasoning_effort ("" to leave it out)
+    # Paper reading: consecutive page images sent in one Gemini call (its free tier counts requests
+    # per day, not pages). Other providers always get one page per call.
+    gemini_pages_per_call: int = 3
+
+    # Any other OpenAI-compatible provider (base URL ends before /chat/completions).
+    openai_compat_api_key: str = ""
+    openai_compat_base_url: str = ""
+    openai_compat_model: str = ""
+    openai_compat_max_tokens: int = 4096
 
     # Monthly AI spend guard: once the token ledger has recorded this many input+output tokens in
     # the current calendar month (UTC), every AI step falls back to its rule-based path.

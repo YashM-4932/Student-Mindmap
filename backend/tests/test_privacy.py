@@ -64,6 +64,7 @@ def test_delete_student_removes_everything(client, engine, storage):
     assert client.get(f"/api/students/{SID}").status_code == 404
     remaining = [p.as_posix() for p in storage.root.rglob("*") if p.is_file()]
     assert remaining and not any(f"/{SID}/" in p for p in remaining)  # S102's files untouched
+    assert not [d for d in storage.root.rglob(SID) if d.is_dir()], "no empty folder named after the student"
 
     with sessionmaker(bind=engine)() as db:
         for model in (m.Sitting, m.SkillState, m.InsightCard, m.SessionDigest, m.FeedbackReport, m.Strategy):

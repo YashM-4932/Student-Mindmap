@@ -257,6 +257,15 @@ body { background: radial-gradient(1200px 700px at 85% 10%, rgba(59, 130, 246, 0
 .student-switch { position: relative; display: flex; align-items: center; color: var(--ink-soft); }
 .student-switch select {
   appearance: none; background: transparent; border: 0; color: var(--ink-soft); padding: 6px 22px 6px 6px; max-width: 160px; cursor: pointer;
+  min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+}
+/* Phones: names end in an ellipsis instead of being cut mid-word; ring labels shrink to fit. */
+@media (max-width: 480px) {
+  .student-menu { min-width: 0; }
+  .student-switch { min-width: 0; }
+  .student-switch select { max-width: 110px; }
+  .ring-in strong { font-size: 0.78rem; }
+  .ring-in svg { width: 13px; height: 13px; }
 }
 .student-switch select option { background: #111622; color: var(--ink); }
 .student-switch svg { position: absolute; right: 2px; pointer-events: none; }
@@ -475,4 +484,11 @@ body { background: radial-gradient(1200px 700px at 85% 10%, rgba(59, 130, 246, 0
 .small-btn { padding: 4px 10px; font-size: 0.8rem; }
 .ai-ok { color: var(--correct); font-size: 0.85rem; }
 .ai-err { color: #ff8a7a; }
+.ai-pop { max-height: calc(100vh - 90px); overflow-y: auto; }
+.ai-pop select option { background: #111622; color: var(--ink); }
+.ai-key-label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ai-saved { font-weight: 500; font-size: 0.8rem; }
+.ai-key .faint { font-weight: 400; font-size: 0.8rem; }
+.ai-actions { display: flex; gap: 6px; }
+.ai-actions > button { flex: 1; }
 @media (max-width: 1180px) { .greet { display: none; } .search { margin-left: 0; } }

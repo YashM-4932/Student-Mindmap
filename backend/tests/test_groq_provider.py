@@ -114,3 +114,14 @@ def test_settings_select_the_provider():
     assert isinstance(llm, OpenAICompatibleLLM) and llm.model == "qwen/x"
     assert build_llm(Settings(llm_provider="groq", groq_api_key="")) is None
     assert build_llm(Settings(llm_provider="groq", groq_api_key="k", claude_enabled=False)) is None
+
+
+def test_stray_keys_in_model_output_are_dropped_not_fatal():
+    """QA BUG-05: one extra null key ("first_wrong_sent") failed a whole rough-work read."""
+    from app.ai.openai_compat import drop_unknown
+    from app.services.vision import VisionOutput
+    reply = {"legibility": 0.9, "approach_used": "energy", "solution_steps": ["a"], "first_wrong_step": None,
+             "first_wrong_sent": None, "first_wrong_value": None, "error_type": "none", "efficiency": "optimal",
+             "abandoned_attempts": 0, "final_answer_in_work": "B", "confidence": 0.8, "notes": None}
+    out = VisionOutput.model_validate(drop_unknown(reply, VisionOutput))
+    assert out.final_answer_in_work == "B"

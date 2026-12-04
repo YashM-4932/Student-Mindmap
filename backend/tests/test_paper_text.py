@@ -144,3 +144,21 @@ def test_unknown_ai_subtopic_is_named_in_the_note(api):
     assert "Newton's Second Law" in topic["message"] and "not in the subject list" in topic["message"]
     assert not [i for i in d["issues"] if i["code"] == "unreadable"]
     assert d["field_meta"]["question_text"]["confidence"] == pytest.approx(0.95)
+
+
+def test_escaped_unicode_and_doubled_backslashes_from_the_model_are_decoded():
+    from app.services.paper_text import clean_model_text
+    assert clean_model_text("pH at 25\\u00b0C") == "pH at 25°C"
+    assert clean_model_text("\\u0394H and x\\u00b2 \\u2013 5x") == "ΔH and x² – 5x"
+    assert clean_model_text("\\\\ln x") == "$\\ln x$"
+    # an escaped box glyph becomes the visible [unreadable] marker, which blocks publishing
+    assert scrub_placeholders(clean_model_text("CH\\u25a0"))[0] == "CH[unreadable]"
+
+
+def test_bare_latex_is_wrapped_but_existing_spans_and_text_commands_are_kept():
+    from app.services.paper_text import wrap_bare_latex
+    assert wrap_bare_latex("If y = \\ln x then") == "If y = $\\ln x$ then"
+    assert wrap_bare_latex("\\frac{1}{2} + \\sqrt{3}") == "$\\frac{1}{2}$ + $\\sqrt{3}$"
+    assert wrap_bare_latex("already $\\ln x$ here") == "already $\\ln x$ here"
+    assert wrap_bare_latex("plain text") == "plain text"
+

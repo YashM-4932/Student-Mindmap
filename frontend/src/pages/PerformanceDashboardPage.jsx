@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import DrillDrawer from "../components/dashboard/DrillDrawer.jsx";
 import PerformanceDashboard from "../components/dashboard/PerformanceDashboard.jsx";
-import { Empty, ErrorNote, Loading, NeedStudent } from "../components/ui.jsx";
+import { Empty, ErrorNote, isMissingTest, Loading, MissingTest, NeedStudent } from "../components/ui.jsx";
 import { useApi } from "../hooks/useApi.js";
 import { api } from "../services/api.js";
 import { useStudent } from "../state/student.jsx";
@@ -40,6 +40,7 @@ export default function PerformanceDashboardPage() {
     return <Navigate replace to={`/overview/${encodeURIComponent(latest.assessment_id)}`} />;
   }
 
+  if (isMissingTest(dash.error)) return <MissingTest id={aid} />;
   if (dash.error) return <ErrorNote error={dash.error} />;
   // After /overview redirects here, the first render still has the skipped (empty) state,
   // before the fetch for this test has started.

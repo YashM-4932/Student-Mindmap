@@ -176,6 +176,8 @@ def sitting_file_uris(sitting: m.Sitting) -> List[str]:
     uris = [u for a in sitting.attempts for r in a.rough_work for u in (r.uri, r.original_uri) if u]
     if sitting.raw_payload_uri:
         uris.append(sitting.raw_payload_uri)
+        base = sitting.raw_payload_uri.rsplit(".", 1)[0]
+        uris += [f"{base}.original.json", f"{base}.original.csv"]  # the upload as received (may not exist)
     return uris
 
 

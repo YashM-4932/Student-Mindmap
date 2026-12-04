@@ -41,7 +41,8 @@ export default function PageViewer({ importId, pageId, boxes = [], label, pageNo
       {error && <div className="note error">{error.message}</div>}
       {url && (
         <div className="pi-page-scroll" ref={scrollRef}>
-        <ReadingProgress containerRef={scrollRef} label={label || "Scanned page"} pageNo={pageNo} pageCount={pageCount} />
+        <ReadingProgress containerRef={scrollRef} label={label || "Scanned page"} pageNo={pageNo} pageCount={pageCount}
+          unit="down the page" fitText="whole page in view" />
         <div className="pi-page-frame">
           <img src={url} alt={label || "Scanned page"} />
           <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">

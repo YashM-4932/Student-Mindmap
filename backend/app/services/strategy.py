@@ -31,6 +31,7 @@ from app.ai.claude import Claude, ClaudeUnavailable
 from app.core.config import Settings
 from app.data.concepts import label_for_key
 from app.schemas.assessment import Blueprint, QuestionType
+from app.services.wording import tidy_numbers
 from app.services.common import DEFAULT_EXPECTED_SECONDS, is_timed, skill_path, time_ratio
 from app.services.context_builder import Context, build_strategy_context, prompt_overhead
 from app.services.feedback import _NUMBER, _IDS, _fmt, time_issues, time_numbers  # same checker as feedback
@@ -307,7 +308,9 @@ class StrategyExplanation(BaseModel):
 SYSTEM = """You are a JEE coach explaining a pre-exam plan to a student.
 The plan was computed from the student's own history; do not change it or add new numbers.
 Explain why each rule fits this student, quoting only numbers that appear in the plan or
-context. Use the rule ids given. Be brief, concrete and encouraging; address the student as "you"."""
+context. Write accuracy as a percentage (0.78 is "78%") and marks as whole numbers (197.0 is
+"197"); never show a raw fraction such as 0.779. Use the rule ids given. Be brief, concrete and
+encouraging; address the student as "you"."""
 
 
 def _allowed_numbers(*objs) -> set:
@@ -349,6 +352,13 @@ def validate_explanation(out: StrategyExplanation, plan: dict, ctx: Context,
                 issues.append(f"number {n} is not in the plan: \"{text[:80]}\"")
         issues += time_issues(text, secs, mins, "plan")
     return issues
+
+
+def tidy_explanation(e: dict) -> dict:
+    """0.779 → 78%, 197.0 → 197 in what the student reads (checked numbers stay the same)."""
+    return {"overview": tidy_numbers(e["overview"]),
+            "rules": [{**r, "why": tidy_numbers(r["why"])} for r in e["rules"]],
+            "closing": tidy_numbers(e["closing"])}
 
 
 def template_explanation(result: dict) -> dict:
@@ -408,6 +418,7 @@ def generate(db: Session, claude: Optional[Claude], settings: Settings, student_
                 break
     if explanation is None:
         explanation = template_explanation(result)
+    explanation = tidy_explanation(explanation)
 
     db.execute(update(m.Strategy).where(m.Strategy.student_id == student_id, m.Strategy.status == "pending")
                .values(status="superseded"))

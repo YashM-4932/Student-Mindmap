@@ -65,7 +65,7 @@ def test_concept_id_migration_rekeys_and_merges_memory(tmp_path):
         c.execute(text("INSERT INTO students (id, display_name, profile, consent_ai_processing, created_at, updated_at) "
                        "VALUES ('S1', 'S1', '{}', 0, :t, :t)"), {"t": now})
         for key, level, n, k in [(ibp, "subtopic", 3, 2), ("Mathematics/Integral Calculus/Integration/IBP", "subtopic", 1, 0),
-                                 ("Physics/Waves/Sound", "topic", 2, 1), ("Mathematics", "subject", 4, 2)]:
+                                 ("Physics/Astrophysics/Stellar Evolution", "topic", 2, 1), ("Mathematics", "subject", 4, 2)]:
             c.execute(text("INSERT INTO skill_states (student_id, skill_key, level, attempts, correct, conceptual_errors, "
                            "computational_errors, mastery, avg_time_ratio, confidence, created_at, updated_at) "
                            "VALUES ('S1', :k, :lv, :n, :c, 0, 0, 0.5, 1.0, 0.1, :t, :t)"),
@@ -78,11 +78,11 @@ def test_concept_id_migration_rekeys_and_merges_memory(tmp_path):
         rows = {r[0]: (r[1], r[2], r[3]) for r in c.execute(text("SELECT skill_key, attempts, correct, mastery FROM skill_states"))}
         scope = c.execute(text("SELECT scope FROM insight_cards")).scalar()
     assert rows["Mathematics/integral-calculus/integration/integration-by-parts"] == (4, 2, 0.5)  # alias merged
-    assert "Physics/x:waves/x:sound" in rows and "Mathematics" in rows and len(rows) == 3
+    assert "Physics/x:astrophysics/x:stellar-evolution" in rows and "Mathematics" in rows and len(rows) == 3
     assert scope == "Mathematics/integral-calculus/integration"
 
     command.downgrade(cfg, "d4a8c2e6f1b3")
     with eng.connect() as c:
         keys = {r[0] for r in c.execute(text("SELECT skill_key FROM skill_states"))}
-    assert ibp in keys and "Physics/Waves/Sound" in keys
+    assert ibp in keys and "Physics/Astrophysics/Stellar evolution" in keys
     eng.dispose()

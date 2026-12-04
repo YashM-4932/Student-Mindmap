@@ -55,6 +55,8 @@ class RenderedPage:
 
 
 def detect_type(data: bytes) -> str:
+    if not data or not data.strip():
+        raise UnsupportedDocument(422, "the file is empty (0 bytes); choose the scan again")
     if data.startswith(PDF_MAGIC):
         return "application/pdf"
     if data.startswith(JPEG_MAGIC):

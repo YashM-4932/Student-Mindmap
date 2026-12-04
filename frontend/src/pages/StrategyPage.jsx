@@ -102,7 +102,8 @@ function PlanView({ s }) {
         <p className="muted">
           Subject mastery:{" "}
           {plan.section_order.map((subj) => `${subj} ${pct(plan.subjects[subj].mastery)}`).join(", ")}.
-          About {predicted.questions_attempted} questions answered.
+          In the next test you are expected to answer about {predicted.questions_attempted} questions
+          (a forecast from your pace; the mindmap counts the questions you have already answered).
         </p>
         {explanation.closing ? <p className="muted">{explanation.closing}</p> : null}
         <p className="faint">{s.source === "ai" ? "Explained by AI; every number above was computed from your results." : "Explanation generated from rules (the AI model was not available)."}</p>
